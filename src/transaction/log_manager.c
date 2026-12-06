@@ -5030,7 +5030,12 @@ log_change_tran_as_completed (THREAD_ENTRY * thread_p, LOG_TDES * tdes, LOG_RECT
 
       log_Stat.commit_count++;
 
-      logpb_flush_pages (thread_p, lsa);
+      /* the applier asks for the flush itself before it removes copied archives or reports done */
+      if (!(prm_get_bool_value (PRM_ID_HA_APPLY_LAZY_COMMIT)
+	    && tdes->client.client_type == DB_CLIENT_TYPE_LOG_APPLIER))
+	{
+	  logpb_flush_pages (thread_p, lsa);
+	}
     }
   else
     {

@@ -2635,6 +2635,47 @@ log_checkpoint (void)
 }
 
 /*
+ * log_force_flush - ask the server to flush the log appended so far
+ *
+ * return: NO_ERROR or error code
+ *   wait(in): true: the server replies after the flush; false: it wakes its log flush daemon and replies at once
+ */
+int
+log_force_flush (bool wait)
+{
+#if defined(CS_MODE)
+  int error = ER_NET_CLIENT_DATA_RECEIVE;
+  int req_error;
+  OR_ALIGNED_BUF (OR_INT_SIZE) a_request;
+  char *request;
+  OR_ALIGNED_BUF (OR_INT_SIZE) a_reply;
+  char *reply;
+
+  request = OR_ALIGNED_BUF_START (a_request);
+  reply = OR_ALIGNED_BUF_START (a_reply);
+  (void) or_pack_int (request, wait ? 1 : 0);
+
+  req_error =
+    net_client_request (NET_SERVER_LOG_FORCE_FLUSH, request, OR_ALIGNED_BUF_SIZE (a_request), reply,
+			OR_ALIGNED_BUF_SIZE (a_reply), NULL, 0, NULL, 0);
+  if (!req_error)
+    {
+      or_unpack_errcode (reply, &error);
+    }
+  else
+    {
+      error = er_errid () != NO_ERROR ? er_errid () : ER_NET_CLIENT_DATA_RECEIVE;
+    }
+
+  return error;
+#else /* CS_MODE */
+  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_NOT_IN_STANDALONE, 1, "log flush");
+
+  return ER_NOT_IN_STANDALONE;
+#endif /* !CS_MODE */
+}
+
+/*
  * log_dump_stat -
  *
  * return:

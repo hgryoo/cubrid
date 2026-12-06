@@ -317,7 +317,10 @@
   \
   /* password proof for a client login or user switch, appended likewise */ \
   NET_SERVER_REQUEST_ITEM(NET_SERVER_AU_CHALLENGE) \
-  NET_SERVER_REQUEST_ITEM(NET_SERVER_AU_RESPONSE)
+  NET_SERVER_REQUEST_ITEM(NET_SERVER_AU_RESPONSE) \
+  \
+  /* flush the log appended so far: reply after the flush, or at once after waking the log flush daemon */ \
+  NET_SERVER_REQUEST_ITEM(NET_SERVER_LOG_FORCE_FLUSH)
 
 enum net_server_request
 {
