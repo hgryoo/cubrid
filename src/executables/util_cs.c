@@ -77,6 +77,10 @@
 #define MAX_KILLTRAN_INDEX_LIST_NUM  64
 #define MAX_DELVOL_ID_LIST_NUM       64
 
+/* a copylogdb session this long had the server serving: the reconnect backoff starts over, as each second of it
+ * keeps the copied log header 'dead' */
+#define COPYLOGDB_LONG_SESSION_SECS  10
+
 #define REPL_CHECK_RK        0x01
 #define REPL_CHECK_FK        0x02
 
@@ -3477,6 +3481,7 @@ copylogdb (UTIL_FUNCTION_ARG * arg)
   int retried = 0, sleep_nsecs = 1;
   bool need_er_reinit = false;
   unsigned long num_db_restarted = 0;
+  time_t connected_at = 0;
 #if !defined(WINDOWS)
   char *binary_name;
   char executable_path[PATH_MAX];
@@ -3623,6 +3628,7 @@ retry:
       goto error_exit;
     }
   num_db_restarted += 1;
+  connected_at = time (NULL);
 
   if (need_er_reinit)
     {
@@ -3645,6 +3651,10 @@ retry:
   error = logwr_copy_log_file (database_name, log_path, mode, start_pageid);
   if (error != NO_ERROR)
     {
+      if (time (NULL) - connected_at > COPYLOGDB_LONG_SESSION_SECS)
+	{
+	  sleep_nsecs = 1;
+	}
       fprintf (stderr, "%s\n", db_error_string (3));
       (void) db_shutdown ();
       goto error_exit;
