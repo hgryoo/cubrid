@@ -3503,6 +3503,7 @@ logpb_flush_all_append_pages (THREAD_ENTRY * thread_p)
    * the last append record as log end record. Flush and then check it back.
    */
 
+  need_sync = false;
   if (log_Pb.partial_append.status == LOGPB_APPENDREC_IN_PROGRESS)
     {
       /* Flush all log append records on such page except the current log record which has not been finished.
@@ -3548,6 +3549,8 @@ logpb_flush_all_append_pages (THREAD_ENTRY * thread_p)
 	  error_code = ER_FAILED;
 	  goto error;
 	}
+      /* nxio_lsa moves to this end of log below, so it must be on disk even when nothing else is written */
+      need_sync = true;
       log_Gl.hdr.eof_lsa.store (log_Gl.append.prev_lsa.load ());
 
       log_Pb.partial_append.status = LOGPB_APPENDREC_PARTIAL_FLUSHED_END_OF_LOG;
@@ -3655,7 +3658,6 @@ logpb_flush_all_append_pages (THREAD_ENTRY * thread_p)
 
   idxflush = -1;
   prv_bufptr = NULL;
-  need_sync = false;
 
   rv = pthread_mutex_lock (&flush_info->flush_mutex);
   hold_flush_mutex = true;

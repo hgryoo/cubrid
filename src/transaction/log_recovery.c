@@ -129,6 +129,7 @@ static void log_recovery_undo (THREAD_ENTRY * thread_p);
 static void log_recovery_notpartof_archives (THREAD_ENTRY * thread_p, int start_arv_num, const char *info_reason);
 static bool log_unformat_ahead_volumes (THREAD_ENTRY * thread_p, VOLID volid, VOLID * start_volid);
 static void log_recovery_notpartof_volumes (THREAD_ENTRY * thread_p);
+static bool log_recovery_is_torn_tail (THREAD_ENTRY * thread_p, LOG_PAGEID pageid);
 static void log_recovery_resetlog (THREAD_ENTRY * thread_p, const LOG_LSA * new_append_lsa,
 				   const LOG_LSA * new_prev_lsa);
 static int log_recovery_find_first_postpone (THREAD_ENTRY * thread_p, LOG_LSA * ret_lsa, LOG_LSA * start_postpone_lsa,
@@ -2719,6 +2720,7 @@ log_recovery_analysis (THREAD_ENTRY * thread_p, LOG_LSA * start_lsa, LOG_LSA * s
   int max_num_blocks = LOG_PAGESIZE / block_size;
   int last_checked_page_id = NULL_PAGEID;
   bool is_log_page_broken;
+  TRANID max_trid = NULL_TRANID;
 
   aligned_log_pgbuf = PTR_ALIGN (log_pgbuf, MAX_ALIGNMENT);
   null_block = PTR_ALIGN (null_buffer, MAX_ALIGNMENT);
@@ -3015,11 +3017,46 @@ log_recovery_analysis (THREAD_ENTRY * thread_p, LOG_LSA * start_lsa, LOG_LSA * s
 
 	  tran_id = log_rec->trid;
 	  log_rtype = log_rec->type;
+	  max_trid = MAX (max_trid, tran_id);
 
 	  /*
 	   * Save the address of last redo log record.
 	   * Get the address of next log record to scan
 	   */
+
+	  /* a record that leads into a torn tail was written only by a flush that never finished, so with async_commit off
+	   * no commit from it on was acknowledged; its body may be on the lost page, so the log ends before it, as at a
+	   * record in a partially flushed page above */
+	  if (is_media_crash == false && log_rec->forw_lsa.pageid > log_lsa.pageid
+	      && log_recovery_is_torn_tail (thread_p, log_rec->forw_lsa.pageid))
+	    {
+	      /* an end of log record would have carried next_trid; the log header may predate the records analysed */
+	      if (max_trid >= log_Gl.hdr.next_trid)
+		{
+		  log_Gl.hdr.next_trid = (max_trid < DB_INT32_MAX) ? max_trid + 1 : LOG_SYSTEM_TRANID + 1;
+		}
+	      if (log_Gl.hdr.fpageid > log_lsa.pageid)
+		{
+		  /* the wrap to the first physical page was saved, the page itself was not */
+		  log_Gl.hdr.fpageid -= log_Gl.hdr.npages;
+		}
+
+	      /* the cut is made an end of log record on disk before recovery appends after it; left as it is, the record
+	       * would lead a restart after another crash into the page that recovery writes next */
+	      log_rec->type = LOG_END_OF_LOG;
+	      log_rec->trid = log_Gl.hdr.next_trid;
+	      LSA_SET_NULL (&log_rec->prev_tranlsa);
+	      LSA_SET_NULL (&log_rec->forw_lsa);
+	      if (logpb_write_page_to_disk (thread_p, log_page_p, log_lsa.pageid) != NO_ERROR
+		  || fileio_synchronize (thread_p, log_Gl.append.vdes, log_Name_active, false) == NULL_VOLDES)
+		{
+		  logpb_fatal_error (thread_p, true, ARG_FILE_LINE, "log_recovery_analysis");
+		  return;
+		}
+	      LOG_RESET_APPEND_LSA (&log_lsa);
+	      LSA_SET_NULL (&lsa);
+	      break;
+	    }
 
 	  LSA_COPY (end_redo_lsa, &lsa);
 	  LSA_COPY (&lsa, &log_rec->forw_lsa);
@@ -5684,6 +5721,48 @@ log_recovery_notpartof_volumes (THREAD_ENTRY * thread_p)
 
   (void) logpb_recreate_volume_info (thread_p);
 
+}
+
+/*
+ * log_recovery_is_torn_tail - check whether the active log ends before pageid because a crash lost the page
+ *   return: true if the slot of pageid holds the page one lap before it, or none in the first lap, and no other slot
+ *           holds a page of this lap after pageid
+ *
+ * Note: only a lost suffix of the log is taken as its end. A crash that kept a later page of the same unfinished
+ *       flush past a lost one leaves nothing on disk to tell it from a hole in the middle of the log, so both stay a
+ *       fatal error.
+ */
+static bool
+log_recovery_is_torn_tail (THREAD_ENTRY * thread_p, LOG_PAGEID pageid)
+{
+  char buf[IO_MAX_PAGE_SIZE + MAX_ALIGNMENT];
+  LOG_PAGE *page = (LOG_PAGE *) PTR_ALIGN (buf, MAX_ALIGNMENT);
+  LOG_PAGEID found;
+  LOG_PAGEID p;
+
+  if (logpb_is_page_in_archive (pageid)
+      || fileio_read (thread_p, log_Gl.append.vdes, page, logpb_to_physical_pageid (pageid), LOG_PAGESIZE) == NULL)
+    {
+      return false;
+    }
+  found = page->hdr.logical_pageid;
+  if (found != pageid - log_Gl.hdr.npages && found != NULL_PAGEID)
+    {
+      return false;
+    }
+
+  for (p = pageid + 1; p < pageid + log_Gl.hdr.npages; p++)
+    {
+      if (fileio_read (thread_p, log_Gl.append.vdes, page, logpb_to_physical_pageid (p), LOG_PAGESIZE) == NULL
+	  || page->hdr.logical_pageid > pageid)
+	{
+	  return false;
+	}
+    }
+
+  er_log_debug (ARG_FILE_LINE, "log_recovery_is_torn_tail: the slot of log page %lld holds page %lld: the log ends "
+		"before it\n", (long long int) pageid, (long long int) found);
+  return true;
 }
 
 static void
