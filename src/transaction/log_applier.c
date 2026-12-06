@@ -107,6 +107,13 @@
 #define LA_NUM_DELAY_HISTORY                    10
 #define LA_MAX_TOLERABLE_DELAY                  2
 #define LA_REINIT_COMMIT_INTERVAL               10
+/* floor on the adaptive commit interval, which halves to 0 while the delay is 0 s; without ha_apply_lazy_commit each
+ * commit waits for its flush */
+#define LA_MIN_COMMIT_INTERVAL_MSEC             5
+
+/* the wait for new log: MIN after a round that moved the read position, doubled after one that did not, up to MAX */
+#define LA_NEW_LOG_WAIT_MIN_USEC                (1 * 1000)
+#define LA_NEW_LOG_WAIT_MAX_USEC                (100 * 1000)
 
 #define LA_WS_CULL_MOPS_PER_APPLY               (100000)
 #define LA_WS_CULL_MOPS_INTERVAL                (180)
@@ -373,6 +380,7 @@ struct la_info
    * lowers its request flag only after it has written, so a request that comes while it writes is lost */
   bool flush_recheck;
   bool remove_flush_failed;	/* la_remove_archive_logs kept the archives for want of a flush */
+  int new_log_wait_usec;	/* the next wait for new log (la_wait_new_log) */
   int status;
   bool is_apply_info_updated;	/* whether catalog is partially updated or not */
 
@@ -532,6 +540,7 @@ static void la_decache_page_buffers (LOG_PAGEID from, LOG_PAGEID to);
 static int la_find_required_lsa (LOG_LSA * required_lsa);
 static int la_force_flush (bool wait);
 static int la_maybe_force_flush (void);
+static void la_wait_new_log (void);
 
 static int la_get_ha_apply_info (const char *log_path, const char *prefix_name, LA_HA_APPLY_INFO * ha_apply_info);
 static int la_insert_ha_apply_info (DB_DATETIME * creation_time);
@@ -8195,6 +8204,13 @@ la_maybe_force_flush (void)
   return error;
 }
 
+static void
+la_wait_new_log (void)
+{
+  usleep (la_Info.new_log_wait_usec);
+  la_Info.new_log_wait_usec = MIN (la_Info.new_log_wait_usec * 2, LA_NEW_LOG_WAIT_MAX_USEC);
+}
+
 /*
  * la_log_commit() -
  *   return: NO_ERROR or error code
@@ -8618,6 +8634,7 @@ la_init (const char *log_path, const int max_mem_size)
   la_Info.flush_failed = false;
   la_Info.flush_recheck = false;
   la_Info.remove_flush_failed = false;
+  la_Info.new_log_wait_usec = LA_NEW_LOG_WAIT_MIN_USEC;
   LSA_SET_NULL (&la_Info.final_lsa);
   LSA_SET_NULL (&la_Info.last_committed_lsa);
   LSA_SET_NULL (&la_Info.last_committed_rep_lsa);
@@ -9808,6 +9825,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
   int now = 0, last_eof_time = 0;
   LOG_LSA last_eof_lsa;
   int time_commit_interval;
+  int commit_threshold;
   int delay_hist[LA_NUM_DELAY_HISTORY];
   int remove_arv_interval_in_secs;
   int max_arv_count_to_delete = 0;
@@ -10086,7 +10104,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 
 	  if (final_log_hdr.eof_lsa.load ().pageid < la_Info.final_lsa.pageid)
 	    {
-	      usleep (100 * 1000);
+	      la_wait_new_log ();
 	      continue;
 	    }
 
@@ -10118,7 +10136,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 				"requested pageid (%lld) is greater than append_las.pageid (%lld) in log header",
 				(long long int) la_Info.final_lsa.pageid,
 				(long long int) final_log_hdr.append_lsa.load ().pageid);
-		  usleep (100 * 1000);
+		  la_wait_new_log ();
 		  continue;
 		}
 
@@ -10184,7 +10202,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 				(long long int) final_log_hdr.append_lsa.load ().pageid);
 #endif
 		  /* wait a moment and retry it */
-		  usleep (100 * 1000);
+		  la_wait_new_log ();
 		  continue;
 		}
 	      else
@@ -10318,7 +10336,14 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 	  /* commit */
 	  la_get_adaptive_time_commit_interval (&time_commit_interval, delay_hist);
 
-	  error = la_check_time_commit (&time_commit, time_commit_interval);
+	  commit_threshold = time_commit_interval;
+	  if (!prm_get_bool_value (PRM_ID_HA_APPLY_LAZY_COMMIT))
+	    {
+	      commit_threshold = MAX (commit_threshold, MIN (LA_MIN_COMMIT_INTERVAL_MSEC,
+							     prm_get_integer_value
+							     (PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS)));
+	    }
+	  error = la_check_time_commit (&time_commit, commit_threshold);
 	  if (error != NO_ERROR)
 	    {
 	      if (ER_IS_SERVER_DOWN_ERROR (error) || LA_IS_FLUSH_ERROR (error))
@@ -10376,9 +10401,10 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 	  /* there is no something new */
 	  if (LSA_EQ (&old_lsa, &la_Info.final_lsa))
 	    {
-	      usleep (100 * 1000);
+	      la_wait_new_log ();
 	      continue;
 	    }
+	  la_Info.new_log_wait_usec = LA_NEW_LOG_WAIT_MIN_USEC;
 	}			/* while (!LSA_ISNULL (&la_Info.final_lsa) && la_applier_need_shutdown == false) */
     }
   while (la_applier_need_shutdown == false);
