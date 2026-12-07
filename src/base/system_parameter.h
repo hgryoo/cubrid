@@ -596,8 +596,10 @@ enum param_id
   /* eager receive: the transaction thread waits on its socket for the next request */
   PRM_ID_CSS_EAGER_RECEIVE_WINDOW_IN_MSECS,
 
+  PRM_ID_LOG_UNIQUE_STATS_JOURNAL_MAX,
+
   /* change PRM_LAST_ID when adding new system parameters */
-  PRM_LAST_ID = PRM_ID_CSS_EAGER_RECEIVE_WINDOW_IN_MSECS
+  PRM_LAST_ID = PRM_ID_LOG_UNIQUE_STATS_JOURNAL_MAX
 };
 typedef enum param_id PARAM_ID;
 

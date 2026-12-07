@@ -357,6 +357,8 @@ struct log_topops_addresses
 				 * system action */
   LOG_LSA posp_lsa;		/* The first address of a postpone log record for top system operation. We add this
 				 * since it is reset during recovery to the last reference postpone address. */
+  int stats_journal_mark;	/* unique statistics journal count at the start: the end of the operation drops the
+				 * entries after it, an abort undoes them first */
 };
 
 typedef struct log_topops_stack LOG_TOPOPS_STACK;
@@ -391,6 +393,18 @@ struct log_tran_btid_unique_stats
 
   LOG_UNIQUE_STATS tran_stats;	/* statistics accumulated during entire transaction */
   LOG_UNIQUE_STATS global_stats;	/* statistics loaded from index */
+};
+
+/* a unique statistics delta kept in memory in place of an undo-only RVBT_MVCC_INCREMENTS_UPD record, which crash
+ * recovery never used. A sysop finds its entries by the count at its start, because the start writes no record */
+typedef struct log_tran_stats_delta LOG_TRAN_STATS_DELTA;
+struct log_tran_stats_delta
+{
+  LOG_LSA lsa;			/* tdes->tail_lsa at push time: places the entry against savepoints, which are records */
+  BTID btid;
+  long long num_keys;
+  long long num_oids;
+  long long num_nulls;
 };
 
 enum count_optim_state
@@ -453,6 +467,12 @@ struct log_tran_update_stats
   LOG_TRAN_BTID_UNIQUE_STATS_CHUNK *stats_current_chunk;	/* address of current chunk from which new elements are
 								 * assigned */
   MHT_TABLE *unique_stats_hash;	/* hash of unique statistics for indexes used during transaction. */
+
+  /* the hash above keeps the running totals; the journal keeps the deltas in push order for rollback */
+  LOG_TRAN_STATS_DELTA *delta_journal;
+  int delta_journal_count;
+  int delta_journal_capacity;
+  bool delta_journal_full;	/* the rest of the transaction logs its deltas as records */
 };
 
 typedef struct log_rcv_tdes LOG_RCV_TDES;
@@ -1245,6 +1265,9 @@ extern int logtb_tran_update_unique_stats (THREAD_ENTRY * thread_p, const multi_
                                            bool write_to_log);
 // *INDENT-ON*
 
+extern int logtb_tran_unique_stats_journal_mark (const LOG_TDES * tdes, const LOG_LSA * savept_lsa);
+extern void logtb_tran_unique_stats_pop_to (THREAD_ENTRY * thread_p, LOG_TDES * tdes, int mark);
+extern void logtb_tran_unique_stats_drop_to (LOG_TDES * tdes, int mark);
 extern int logtb_tran_update_btid_unique_stats (THREAD_ENTRY * thread_p, const BTID * btid, long long n_keys,
 						long long n_oids, long long n_nulls);
 extern LOG_TRAN_BTID_UNIQUE_STATS *logtb_tran_find_btid_stats (THREAD_ENTRY * thread_p, const BTID * btid, bool create);

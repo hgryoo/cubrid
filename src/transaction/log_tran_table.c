@@ -131,8 +131,12 @@ static void logtb_dump_tdes (FILE * out_fp, LOG_TDES * tdes);
 static void logtb_set_tdes (THREAD_ENTRY * thread_p, LOG_TDES * tdes, const BOOT_CLIENT_CREDENTIAL * client_credential,
 			    int wait_msecs, TRAN_ISOLATION isolation);
 
+#define LOG_TRAN_STATS_JOURNAL_INIT 32	/* entries of a new unique statistics journal */
+
 static void logtb_tran_free_update_stats (LOG_TRAN_UPDATE_STATS * log_upd_stats);
 static void logtb_tran_clear_update_stats (LOG_TRAN_UPDATE_STATS * log_upd_stats);
+static int logtb_tran_push_unique_stats_delta (LOG_TDES * tdes, const BTID * btid, long long n_keys, long long n_oids,
+					       long long n_nulls);
 static unsigned int logtb_tran_btid_hash_func (const void *key, const unsigned int ht_size);
 static int logtb_tran_btid_hash_cmp_func (const void *key1, const void *key2);
 static LOG_TRAN_CLASS_COS *logtb_tran_create_class_cos (THREAD_ENTRY * thread_p, const OID * class_oid);
@@ -187,6 +191,11 @@ logtb_realloc_topops_stack (LOG_TDES * tdes, int num_elms)
       if (tdes->topops.max == 0)
 	{
 	  tdes->topops.last = -1;
+	}
+      for (int i = tdes->topops.max; i < tdes->topops.max + num_elms; i++)
+	{
+	  /* recovery stacks entries without log_sysop_start; their transactions have empty journals */
+	  tdes->topops.stack[i].stats_journal_mark = 0;
 	}
       tdes->topops.max += num_elms;
     }
@@ -1774,6 +1783,11 @@ logtb_initialize_tdes (LOG_TDES * tdes, int tran_index)
   tdes->log_upd_stats.stats_first_chunk = NULL;
   tdes->log_upd_stats.stats_current_chunk = NULL;
   tdes->log_upd_stats.unique_stats_hash = NULL;
+
+  tdes->log_upd_stats.delta_journal = NULL;
+  tdes->log_upd_stats.delta_journal_count = 0;
+  tdes->log_upd_stats.delta_journal_capacity = 0;
+  tdes->log_upd_stats.delta_journal_full = false;
 
   tdes->log_upd_stats.unique_stats_hash =
     mht_create ("Tran_unique_stats", 101, logtb_tran_btid_hash_func, logtb_tran_btid_hash_cmp_func);
@@ -3578,6 +3592,14 @@ logtb_tran_free_update_stats (LOG_TRAN_UPDATE_STATS * log_upd_stats)
       mht_destroy (log_upd_stats->unique_stats_hash);
       log_upd_stats->unique_stats_hash = NULL;
     }
+
+  if (log_upd_stats->delta_journal != NULL)
+    {
+      free_and_init (log_upd_stats->delta_journal);
+    }
+  log_upd_stats->delta_journal_count = 0;
+  log_upd_stats->delta_journal_capacity = 0;
+  log_upd_stats->delta_journal_full = false;
 }
 
 /*
@@ -3606,6 +3628,15 @@ logtb_tran_clear_update_stats (LOG_TRAN_UPDATE_STATS * log_upd_stats)
   if (log_upd_stats->unique_stats_hash != NULL)
     {
       mht_clear (log_upd_stats->unique_stats_hash, NULL, NULL);
+    }
+
+  log_upd_stats->delta_journal_count = 0;
+  log_upd_stats->delta_journal_full = false;
+  if (log_upd_stats->delta_journal_capacity > LOG_TRAN_STATS_JOURNAL_INIT)
+    {
+      /* one large transaction does not keep its journal for the next */
+      free_and_init (log_upd_stats->delta_journal);
+      log_upd_stats->delta_journal_capacity = 0;
     }
 }
 
@@ -3905,29 +3936,119 @@ logtb_tran_update_unique_stats (THREAD_ENTRY * thread_p, const BTID * btid, long
 
   if (write_to_log)
     {
-      /* log statistics */
-      char undo_rec_buf[3 * OR_BIGINT_SIZE + OR_BTID_ALIGNED_SIZE + MAX_ALIGNMENT];
-      char redo_rec_buf[3 * OR_BIGINT_SIZE + OR_BTID_ALIGNED_SIZE + MAX_ALIGNMENT];
-      RECDES undo_rec, redo_rec;
+      /* rollback pops the journal and executes the records of a transaction whose journal filled up */
+      LOG_TDES *tdes = LOG_FIND_TDES (LOG_FIND_THREAD_TRAN_INDEX (thread_p));
 
-      undo_rec.area_size = ((3 * OR_BIGINT_SIZE) + OR_BTID_ALIGNED_SIZE);
-      undo_rec.data = PTR_ALIGN (undo_rec_buf, MAX_ALIGNMENT);
+      if (logtb_tran_push_unique_stats_delta (tdes, btid, n_keys, n_oids, n_nulls) != NO_ERROR)
+	{
+	  char undo_rec_buf[3 * OR_BIGINT_SIZE + OR_BTID_ALIGNED_SIZE + MAX_ALIGNMENT];
+	  RECDES undo_rec;
 
-      redo_rec.area_size = ((3 * OR_BIGINT_SIZE) + OR_BTID_ALIGNED_SIZE);
-      redo_rec.data = PTR_ALIGN (redo_rec_buf, MAX_ALIGNMENT);
-
-      btree_rv_mvcc_save_increments (btid, -n_keys, -n_oids, -n_nulls, &undo_rec);
-
-      /* todo: remove me. redo has no use */
-      /*btree_rv_mvcc_save_increments (btid, n_keys, n_oids, n_nulls, &redo_rec);
-
-         log_append_undoredo_data2 (thread_p, RVBT_MVCC_INCREMENTS_UPD, NULL, NULL, -1, undo_rec.length, redo_rec.length,
-         undo_rec.data, redo_rec.data); */
-      log_append_undo_data2 (thread_p, RVBT_MVCC_INCREMENTS_UPD, NULL, NULL, NULL_OFFSET, undo_rec.length,
-			     undo_rec.data);
+	  undo_rec.area_size = ((3 * OR_BIGINT_SIZE) + OR_BTID_ALIGNED_SIZE);
+	  undo_rec.data = PTR_ALIGN (undo_rec_buf, MAX_ALIGNMENT);
+	  btree_rv_mvcc_save_increments (btid, -n_keys, -n_oids, -n_nulls, &undo_rec);
+	  log_append_undo_data2 (thread_p, RVBT_MVCC_INCREMENTS_UPD, NULL, NULL, NULL_OFFSET, undo_rec.length,
+				 undo_rec.data);
+	}
     }
 
   return error;
+}
+
+/*
+ * logtb_tran_push_unique_stats_delta () - keep a unique statistics delta in the journal of the transaction
+ *   return: NO_ERROR, or ER_FAILED when the journal is full or cannot grow: the caller logs the delta, and the
+ *           transaction logs every later one too until it ends
+ */
+static int
+logtb_tran_push_unique_stats_delta (LOG_TDES * tdes, const BTID * btid, long long n_keys, long long n_oids,
+				    long long n_nulls)
+{
+  LOG_TRAN_UPDATE_STATS *upd_stats = &tdes->log_upd_stats;
+  int max_entries = prm_get_integer_value (PRM_ID_LOG_UNIQUE_STATS_JOURNAL_MAX);
+  LOG_TRAN_STATS_DELTA *entry;
+
+  if (upd_stats->delta_journal_full || upd_stats->delta_journal_count >= max_entries)
+    {
+      upd_stats->delta_journal_full = true;
+      return ER_FAILED;
+    }
+  if (upd_stats->delta_journal_count == upd_stats->delta_journal_capacity)
+    {
+      int new_capacity = MIN ((upd_stats->delta_journal_capacity == 0)
+			      ? LOG_TRAN_STATS_JOURNAL_INIT : upd_stats->delta_journal_capacity * 2, max_entries);
+      LOG_TRAN_STATS_DELTA *new_buf =
+	(LOG_TRAN_STATS_DELTA *) realloc (upd_stats->delta_journal, new_capacity * sizeof (LOG_TRAN_STATS_DELTA));
+
+      if (new_buf == NULL)
+	{
+	  upd_stats->delta_journal_full = true;
+	  return ER_FAILED;
+	}
+      upd_stats->delta_journal = new_buf;
+      upd_stats->delta_journal_capacity = new_capacity;
+    }
+
+  entry = &upd_stats->delta_journal[upd_stats->delta_journal_count++];
+  LSA_COPY (&entry->lsa, &tdes->tail_lsa);
+  entry->btid = *btid;
+  entry->num_keys = n_keys;
+  entry->num_oids = n_oids;
+  entry->num_nulls = n_nulls;
+  return NO_ERROR;
+}
+
+/*
+ * logtb_tran_unique_stats_journal_mark () - the journal entries a rollback keeps
+ *   savept_lsa (in): rollback to this savepoint; NULL for a sysop that starts now
+ *
+ * Note: entries pushed after a savepoint have tail_lsa at or after its record, entries before it are below it
+ */
+int
+logtb_tran_unique_stats_journal_mark (const LOG_TDES * tdes, const LOG_LSA * savept_lsa)
+{
+  const LOG_TRAN_UPDATE_STATS *upd_stats = &tdes->log_upd_stats;
+  int mark = upd_stats->delta_journal_count;
+
+  if (savept_lsa != NULL)
+    {
+      while (mark > 0 && !LSA_LT (&upd_stats->delta_journal[mark - 1].lsa, savept_lsa))
+	{
+	  mark--;
+	}
+    }
+  return mark;
+}
+
+/*
+ * logtb_tran_unique_stats_pop_to () - undo the journaled unique statistics deltas after mark, newest first
+ */
+void
+logtb_tran_unique_stats_pop_to (THREAD_ENTRY * thread_p, LOG_TDES * tdes, int mark)
+{
+  LOG_TRAN_UPDATE_STATS *upd_stats = &tdes->log_upd_stats;
+
+  assert (mark >= 0);
+  while (upd_stats->delta_journal_count > mark)
+    {
+      LOG_TRAN_STATS_DELTA *entry = &upd_stats->delta_journal[--upd_stats->delta_journal_count];
+
+      (void) logtb_tran_update_btid_unique_stats (thread_p, &entry->btid, -entry->num_keys, -entry->num_oids,
+						  -entry->num_nulls);
+    }
+}
+
+/*
+ * logtb_tran_unique_stats_drop_to () - forget the journal entries after mark without undoing them
+ */
+void
+logtb_tran_unique_stats_drop_to (LOG_TDES * tdes, int mark)
+{
+  assert (mark >= 0);
+  if (tdes->log_upd_stats.delta_journal_count > mark)
+    {
+      tdes->log_upd_stats.delta_journal_count = mark;
+    }
 }
 
 // *INDENT-OFF*

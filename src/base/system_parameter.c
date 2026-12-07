@@ -847,6 +847,8 @@ static const char sysprm_ha_conf_file_name[] = "cubrid_ha.conf";
 #define PRM_NAME_OOS_TRIGGER_THRESHOLD "oos_trigger_threshold"
 #define PRM_NAME_HA_ENABLE_REPLICATION_OPTION "ha_enable_replication_option"
 
+#define PRM_NAME_LOG_UNIQUE_STATS_JOURNAL_MAX "log_unique_stats_journal_max"
+
 // #endregion
 
 #define PRM_NAME_NUMERIC_EMPTY_STRING_AS_NULL "numeric_empty_string_as_null"
@@ -5885,6 +5887,19 @@ SYSPRM_PARAM prm_Def[] = {
    {false, {.i = 2}},
    {false, {.i = 50}},
    {false, {.i = 0}},		/* 0 disables */
+   (char *) NULL,
+   (DUP_PRM_FUNC) NULL,
+   (DUP_PRM_FUNC) NULL},
+  /* unique statistics deltas a transaction keeps in memory (48 bytes each) before it logs them; 0 always logs them */
+  {PRM_ID_LOG_UNIQUE_STATS_JOURNAL_MAX,
+   PRM_NAME_LOG_UNIQUE_STATS_JOURNAL_MAX,
+   (PRM_FOR_SERVER | PRM_HIDDEN),
+   PRM_INTEGER,
+   PRM_CLEAR_DYNAMIC_FLAG,
+   {false, {.i = 1000000}},
+   {false, {.i = 1000000}},
+   {false, {.i = 10000000}},
+   {false, {.i = 0}},
    (char *) NULL,
    (DUP_PRM_FUNC) NULL,
    (DUP_PRM_FUNC) NULL},

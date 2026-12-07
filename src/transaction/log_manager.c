@@ -3924,6 +3924,7 @@ log_sysop_start (THREAD_ENTRY * thread_p)
   /* NOTE if tdes->topops.last >= 0, there is an already defined top system operation. */
   tdes->topops.last++;
   LSA_COPY (&tdes->topops.stack[tdes->topops.last].lastparent_lsa, &tdes->tail_lsa);
+  tdes->topops.stack[tdes->topops.last].stats_journal_mark = logtb_tran_unique_stats_journal_mark (tdes, NULL);
   LSA_COPY (&tdes->topop_lsa, &tdes->tail_lsa);
 
   LSA_SET_NULL (&tdes->topops.stack[tdes->topops.last].posp_lsa);
@@ -4179,6 +4180,8 @@ log_sysop_commit_internal (THREAD_ENTRY * thread_p, LOG_REC_SYSOP_END * log_reco
       LSA_COPY (&tdes->tail_topresult_lsa, &tdes->tail_lsa);
     }
 
+  /* the parent's rollback skips the body of a committed sysop, so it must not undo the deltas of the body */
+  logtb_tran_unique_stats_drop_to (tdes, LOG_TDES_LAST_SYSOP (tdes)->stats_journal_mark);
   log_sysop_end_final (thread_p, tdes);
 }
 
@@ -4325,6 +4328,9 @@ log_sysop_abort (THREAD_ENTRY * thread_p)
       return;
     }
 
+  /* before the walk below, which a sysop without records skips */
+  logtb_tran_unique_stats_pop_to (thread_p, tdes, LOG_TDES_LAST_SYSOP (tdes)->stats_journal_mark);
+
   if (LSA_ISNULL (&tdes->tail_lsa) || LSA_LE (&tdes->tail_lsa, &LOG_TDES_LAST_SYSOP (tdes)->lastparent_lsa))
     {
       /* No change. */
@@ -4360,6 +4366,8 @@ log_sysop_abort (THREAD_ENTRY * thread_p)
       tdes->state = save_state;
     }
 
+  /* the parent's rollback skips the aborted body, and with it what the walk above pushed */
+  logtb_tran_unique_stats_drop_to (tdes, LOG_TDES_LAST_SYSOP (tdes)->stats_journal_mark);
   log_sysop_end_final (thread_p, tdes);
 }
 
@@ -5641,6 +5649,9 @@ log_abort_local (THREAD_ENTRY * thread_p, LOG_TDES * tdes, bool is_local_tran)
   /* destroy transaction's temporary files */
   file_tempcache_drop_tran_temp_files (thread_p);
 
+  /* the online index merge below reads the running totals */
+  logtb_tran_unique_stats_pop_to (thread_p, tdes, 0);
+
   if (!LSA_ISNULL (&tdes->tail_lsa))
     {
       /*
@@ -5966,6 +5977,7 @@ log_abort_partial (THREAD_ENTRY * thread_p, const char *savepoint_name, LOG_LSA 
   log_sysop_start (thread_p);
 
   LSA_COPY (&tdes->topops.stack[tdes->topops.last].lastparent_lsa, savept_lsa);
+  tdes->topops.stack[tdes->topops.last].stats_journal_mark = logtb_tran_unique_stats_journal_mark (tdes, savept_lsa);
 
   if (!LSA_ISNULL (&tdes->posp_nxlsa))
     {
@@ -6237,6 +6249,11 @@ log_complete_for_2pc (THREAD_ENTRY * thread_p, LOG_TDES * tdes, LOG_RECTYPE isco
 		  new_tdes->topops.stack = NULL;
 		  new_tdes->topops.last = -1;
 		  new_tdes->topops.max = 0;
+		  /* nor the unique statistics journal, which the old one keeps and frees */
+		  new_tdes->log_upd_stats.delta_journal = NULL;
+		  new_tdes->log_upd_stats.delta_journal_count = 0;
+		  new_tdes->log_upd_stats.delta_journal_capacity = 0;
+		  new_tdes->log_upd_stats.delta_journal_full = false;
 
 		  /* The old one keep the coordinator/participant information */
 		  tdes->coord = NULL;
