@@ -115,6 +115,8 @@ typedef enum
 
   /* HEAP MANAGER */
   FI_TEST_HEAP_PREV_VERSION_WALK_HOLD = 900000,	/* hold a version walk under a non-transaction snapshot */
+  FI_TEST_HEAP_ENTRYLESS_DELETE_HOLD = 900001,	/* hold a DELETE that took no row lock before its heap write */
+  FI_TEST_HEAP_ENTRYLESS_INDEX_HOLD = 900002,	/* hold that DELETE after its heap write, before its index writes */
 
   /* OOS */
   FI_TEST_OOS_RECLAIM_HEAD_FIX_TIMEOUT = 1000000,	/* the OOS reclaimer's fix of a chain head for its delete fails as

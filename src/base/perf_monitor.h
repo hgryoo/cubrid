@@ -323,6 +323,9 @@ typedef enum
   PSTAT_LK_NUM_WAITED_ON_OBJECTS,
   PSTAT_LK_NUM_WAITED_TIME_ON_OBJECTS,	/* include this to avoid client-server compat issue even if extended stats are
 					 * disabled */
+  /* rows a DELETE wrote with no lock entry, and the rows it tried so but took back to the row lock */
+  PSTAT_LK_NUM_ENTRYLESS_ROWS,
+  PSTAT_LK_NUM_ENTRYLESS_FALLBACKS,
 
   /* Execution statistics for transactions */
   PSTAT_TRAN_NUM_COMMITS,

@@ -340,6 +340,13 @@ struct heap_operation_context
 
   bool use_bulk_logging;	// note - currently for bulk insert only
 
+  /* a delete with no row lock writes only a home record that still equals entryless_expected and that no other
+   * transaction has in the lock table; otherwise it writes nothing and sets entryless_fallback */
+  bool entryless;
+  bool entryless_ours;		/* the record's insert id is ours: see lock_row_has_other_entry () */
+  const RECDES *entryless_expected;
+  bool entryless_fallback;
+
   bool do_supplemental_log;	/* flag for whether do supplemental logging or do not */
   LOG_LSA supp_undo_lsa;	/* lsa of the log that contains undo or redo image and it is used 
 				 * in supplemental log for INSERT/UPDATE/DELETE */

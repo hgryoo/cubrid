@@ -260,6 +260,9 @@ static MVCC_SATISFIES_SNAPSHOT_RESULT locator_satisfies_child_of_locked_parent (
 										MVCC_REC_HEADER * rec_header,
 										MVCC_SNAPSHOT * snapshot);
 static MVCCID locator_header_writer (THREAD_ENTRY * thread_p, MVCC_REC_HEADER * header);
+static int locator_read_entryless_version (THREAD_ENTRY * thread_p, OID * oid, OID * class_oid, RECDES * recdes,
+					   HEAP_SCANCACHE * scan_cache, bool * taken, bool * ours);
+static void locator_hold_entryless_delete (THREAD_ENTRY * thread_p, FI_TEST_CODE code);
 static int locator_wait_out_child_writer (THREAD_ENTRY * thread_p, const OID * oid, OID * class_oid, LOCK mode,
 					  MVCCID inserter);
 static MVCC_SATISFIES_SNAPSHOT_RESULT locator_satisfies_child_being_written (THREAD_ENTRY * thread_p,
@@ -4547,6 +4550,43 @@ locator_header_writer (THREAD_ENTRY * thread_p, MVCC_REC_HEADER * header)
 }
 
 /*
+ * locator_get_other_deleter () - Another active transaction's delete id on the object's last version
+ *   return: NO_ERROR or error code
+ *   deleter(out): its MVCCID, or MVCCID_NULL; also when the object is gone
+ *
+ * Note: for a check that found the object by a key, which a DELETE with no row lock stamps after the heap
+ *	 (locator_delete_force_internal ())
+ */
+int
+locator_get_other_deleter (THREAD_ENTRY * thread_p, const OID * oid, OID * class_oid, MVCCID * deleter)
+{
+  HEAP_GET_CONTEXT context;
+  MVCC_REC_HEADER header;
+  SCAN_CODE scan;
+  int error_code;
+
+  *deleter = MVCCID_NULL;
+  heap_init_get_context (thread_p, &context, oid, class_oid, NULL, NULL, PEEK, NULL_CHN,
+			 HEAP_RECDES_DONT_CONSUME_RAW_BYTES);
+  scan = locator_peek_last_header (thread_p, &context, &header);
+  if (scan == S_SUCCESS)
+    {
+      if (MVCC_IS_HEADER_DELID_VALID (&header) && logtb_is_active_other_mvccid (thread_p, MVCC_GET_DELID (&header)))
+	{
+	  *deleter = MVCC_GET_DELID (&header);
+	}
+      return NO_ERROR;
+    }
+  if (scan == S_ERROR && er_errid () != ER_HEAP_UNKNOWN_OBJECT)
+    {
+      ASSERT_ERROR_AND_SET (error_code);
+      return error_code;
+    }
+  er_clear ();
+  return NO_ERROR;
+}
+
+/*
  * locator_wait_out_child_writer () - wait, without the child's row lock, for another transaction that wrote the
  *				       child's last version (inserted, updated or deleted it) and is still active
  *
@@ -8332,6 +8372,87 @@ locator_delete_force_for_moving (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid
 }
 
 /*
+ * locator_read_entryless_version () - Read the last version of a row the DELETE may write with no row lock
+ *   return: NO_ERROR or error code
+ *   class_oid(in/out): read from the object's page when null
+ *   recdes(out): the version, copied; the heap write compares the home record with it
+ *   taken(out): the row goes with no row lock; otherwise the caller locks it as before (also when the statement
+ *		 counts such rows on too many classes: lock_count_entryless_row ())
+ *   ours(out): the version carries our insert id
+ *
+ * Note: taken only for a REC_HOME version no other active transaction wrote and the statement snapshot sees, so there
+ *	 is nothing to reevaluate.
+ */
+static int
+locator_read_entryless_version (THREAD_ENTRY * thread_p, OID * oid, OID * class_oid, RECDES * recdes,
+				HEAP_SCANCACHE * scan_cache, bool * taken, bool * ours)
+{
+  HEAP_GET_CONTEXT context;
+  MVCC_REC_HEADER header;
+  MVCC_SNAPSHOT *snapshot = scan_cache->mvcc_snapshot;
+  SCAN_CODE scan;
+  int error_code;
+
+  *taken = false;
+  heap_init_get_context (thread_p, &context, oid, class_oid, recdes, scan_cache, COPY, NULL_CHN,
+			 HEAP_RECDES_DONT_CONSUME_RAW_BYTES);
+  scan = heap_get_last_version (thread_p, &context);
+  if (scan == S_SUCCESS && context.record_type == REC_HOME)
+    {
+      if (or_mvcc_get_header (recdes, &header) != NO_ERROR)
+	{
+	  scan = S_ERROR;
+	}
+      else if (!MVCC_IS_HEADER_DELID_VALID (&header) && locator_header_writer (thread_p, &header) == MVCCID_NULL
+	       && snapshot != NULL && snapshot->snapshot_fnc (thread_p, &header, snapshot) == SNAPSHOT_SATISFIED)
+	{
+	  *taken = true;
+	  *ours = (MVCC_IS_HEADER_INSID_NOT_ALL_VISIBLE (&header)
+		   && logtb_is_current_mvccid (thread_p, MVCC_GET_INSID (&header)));
+	}
+    }
+  heap_clean_get_context (thread_p, &context);
+
+  if (scan == S_ERROR)
+    {
+      ASSERT_ERROR_AND_SET (error_code);
+      return error_code;
+    }
+  if (*taken)
+    {
+      assert (lock_has_lock_on_object (class_oid, oid_Root_class_oid, IX_LOCK) > 0);
+      error_code = lock_count_entryless_row (thread_p, class_oid, taken);
+      if (error_code != NO_ERROR)
+	{
+	  return error_code;
+	}
+    }
+  if (!*taken)
+    {
+      /* the locking read sets again what this one found */
+      er_clear ();
+      perfmon_inc_stat (thread_p, PSTAT_LK_NUM_ENTRYLESS_FALLBACKS);
+      return NO_ERROR;
+    }
+  /* no row write lock is asked for: see locator_insert_force () */
+  lock_deferred_wake_on_row_write (thread_p);
+  return NO_ERROR;
+}
+
+/*
+ * locator_hold_entryless_delete () - Fault injection: hold a DELETE that took no row lock
+ */
+static void
+locator_hold_entryless_delete (THREAD_ENTRY * thread_p, FI_TEST_CODE code)
+{
+#if !defined (NDEBUG)
+  int hold_seconds = 8;
+
+  (void) FI_TEST_ARG (thread_p, code, &hold_seconds, FI_INIT_STATE);
+#endif /* !NDEBUG */
+}
+
+/*
  * locator_delete_force_internal () - helper function of locator_delete_force
  *
  *   hfid(in): Heap where the object is going to be inserted
@@ -8364,6 +8485,12 @@ locator_delete_force_internal (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid, 
   int error_code = NO_ERROR;
   bool deleted = false;
   SCAN_CODE scan_code = S_SUCCESS;
+  bool entryless = false;	/* the row goes with no row lock: locator_read_entryless_version () */
+  bool entryless_ours = false;
+#if !defined (NDEBUG)
+  MVCC_SNAPSHOT *snapshot = scan_cache->mvcc_snapshot;
+  unsigned int snapshot_build = (snapshot != NULL) ? snapshot->build_serial : 0;
+#endif /* !NDEBUG */
 
   /* Update note : While scanning objects, the given scancache does not fix the last accessed page. So, the object must
    * be copied to the record descriptor. Changes : (1) variable name : peek_recdes => copy_recdes (2) function call :
@@ -8396,11 +8523,33 @@ locator_delete_force_internal (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid, 
     }
   else
     {
-      scan_code =
-	locator_lock_and_get_object_with_evaluation (thread_p, oid, &class_oid, &copy_recdes, scan_cache, COPY,
-						     NULL_CHN, mvcc_reev_data, LOG_WARNING_IF_DELETED,
-						     LOCATOR_LOCK_IS_TRANSIENT (lock_policy), true,
-						     HEAP_RECDES_DONT_CONSUME_RAW_BYTES);
+      if (lock_policy == LOCATOR_LOCK_AT_FORCE_ENTRYLESS && idx_action_flag == FOR_INSERT_OR_DELETE)
+	{
+	  error_code =
+	    locator_read_entryless_version (thread_p, oid, &class_oid, &copy_recdes, scan_cache, &entryless,
+					    &entryless_ours);
+	  if (error_code != NO_ERROR)
+	    {
+	      goto error;
+	    }
+	}
+      if (entryless)
+	{
+	  if (mvcc_reev_data != NULL)
+	    {
+	      /* reset per row, as the locking read does */
+	      mvcc_reev_data->filter_result = V_TRUE;
+	    }
+	}
+      else
+	{
+	  copy_recdes.data = NULL;
+	  scan_code =
+	    locator_lock_and_get_object_with_evaluation (thread_p, oid, &class_oid, &copy_recdes, scan_cache, COPY,
+							 NULL_CHN, mvcc_reev_data, LOG_WARNING_IF_DELETED,
+							 LOCATOR_LOCK_IS_TRANSIENT (lock_policy), true,
+							 HEAP_RECDES_DONT_CONSUME_RAW_BYTES);
+	}
     }
 
   if (scan_code == S_SUCCESS && mvcc_reev_data != NULL && mvcc_reev_data->filter_result == V_FALSE)
@@ -8517,6 +8666,13 @@ locator_delete_force_internal (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid, 
 
 	      /* build operation context */
 	      heap_create_delete_context (&delete_context, hfid, oid, &class_oid, scan_cache);
+	      if (entryless)
+		{
+		  locator_hold_entryless_delete (thread_p, FI_TEST_HEAP_ENTRYLESS_DELETE_HOLD);
+		  delete_context.entryless = true;
+		  delete_context.entryless_ours = entryless_ours;
+		  delete_context.entryless_expected = &copy_recdes;
+		}
 
 	      /* attempt delete */
 	      if (heap_delete_logical (thread_p, &delete_context) != NO_ERROR)
@@ -8534,8 +8690,16 @@ locator_delete_force_internal (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid, 
 		    }
 		  goto error;
 		}
+	      if (delete_context.entryless_fallback)
+		{
+		  goto entryless_fallback;
+		}
 
 	      deleted = true;
+	      if (entryless)
+		{
+		  locator_hold_entryless_delete (thread_p, FI_TEST_HEAP_ENTRYLESS_INDEX_HOLD);
+		}
 	    }
 #endif /* SERVER_MODE */
 
@@ -8604,6 +8768,13 @@ locator_delete_force_internal (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid, 
 
       /* build operation context */
       heap_create_delete_context (&delete_context, hfid, oid, &class_oid, scan_cache);
+      if (entryless)
+	{
+	  locator_hold_entryless_delete (thread_p, FI_TEST_HEAP_ENTRYLESS_DELETE_HOLD);
+	  delete_context.entryless = true;
+	  delete_context.entryless_ours = entryless_ours;
+	  delete_context.entryless_expected = &copy_recdes;
+	}
 
       /* attempt delete */
       if (heap_delete_logical (thread_p, &delete_context) != NO_ERROR)
@@ -8622,9 +8793,19 @@ locator_delete_force_internal (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid, 
 	    }
 	  goto error;
 	}
+      if (delete_context.entryless_fallback)
+	{
+	  goto entryless_fallback;
+	}
       deleted = true;
     }
   *force_count = 1;
+  if (entryless)
+    {
+      /* the version read could not be vacuumed before the write: the snapshot keeping it was not built again */
+      assert (snapshot == NULL || snapshot->build_serial == snapshot_build);
+      perfmon_inc_stat (thread_p, PSTAT_LK_NUM_ENTRYLESS_ROWS);
+    }
 
 #if defined(ENABLE_UNUSED_FUNCTION)
   if (isold_object == true && !OID_IS_ROOTOID (&class_oid))
@@ -8637,6 +8818,13 @@ locator_delete_force_internal (THREAD_ENTRY * thread_p, HFID * hfid, OID * oid, 
 error:
 
   return error_code;
+
+entryless_fallback:
+  /* nothing is written yet; what was done before the heap write may be done again */
+  lock_uncount_entryless_row (thread_p, &class_oid);
+  return locator_delete_force_internal (thread_p, hfid, oid, has_index, op_type, scan_cache, force_count,
+					mvcc_reev_data, idx_action_flag, new_obj_oid, partition_oid,
+					LOCATOR_LOCK_AT_FORCE_TRANSIENT);
 }
 
 /*

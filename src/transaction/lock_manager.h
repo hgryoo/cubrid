@@ -278,6 +278,11 @@ extern void lock_reset_request_state (THREAD_ENTRY * thread_p);
 extern void lock_deferred_wake_mark (THREAD_ENTRY * thread_p, int tran_index);
 extern void lock_deferred_wake_clear (THREAD_ENTRY * thread_p, int tran_index);
 extern void lock_deferred_wake_on_row_write (THREAD_ENTRY * thread_p);
+extern bool lock_row_has_other_entry (THREAD_ENTRY * thread_p, const OID * oid, const OID * class_oid,
+				      bool last_version_ours);
+extern int lock_count_entryless_row (THREAD_ENTRY * thread_p, const OID * class_oid, bool * counted);
+extern void lock_uncount_entryless_row (THREAD_ENTRY * thread_p, const OID * class_oid);
+extern void lock_wake_after_entryless_undo (THREAD_ENTRY * thread_p);
 extern void lock_deferred_wake_on_request_end (THREAD_ENTRY * thread_p);
 extern void lock_end_parallel_task (THREAD_ENTRY * thread_p, THREAD_ENTRY * reserver_p);
 extern bool lock_has_xlock_or_self_lock (THREAD_ENTRY * thread_p, const OID * oid, const OID * class_oid);
