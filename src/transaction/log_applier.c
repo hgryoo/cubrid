@@ -107,6 +107,13 @@
 #define LA_NUM_DELAY_HISTORY                    10
 #define LA_MAX_TOLERABLE_DELAY                  2
 #define LA_REINIT_COMMIT_INTERVAL               10
+/* floor on the adaptive commit interval, which halves to 0 while the delay is 0 s; without ha_apply_lazy_commit each
+ * commit waits for its flush */
+#define LA_MIN_COMMIT_INTERVAL_MSEC             5
+
+/* the wait for new log: MIN after a round that moved the read position, doubled after one that did not, up to MAX */
+#define LA_NEW_LOG_WAIT_MIN_USEC                (1 * 1000)
+#define LA_NEW_LOG_WAIT_MAX_USEC                (100 * 1000)
 
 #define LA_WS_CULL_MOPS_PER_APPLY               (100000)
 #define LA_WS_CULL_MOPS_INTERVAL                (180)
@@ -363,6 +370,17 @@ struct la_info
   unsigned long fail_counter;
   time_t log_commit_time;
   bool required_lsa_changed;
+
+  /* the required lsa of the last successful commit; copied archives are removed by this one */
+  LOG_LSA committed_required_lsa;
+  bool unflushed_commit;	/* a commit returned after the last log_force_flush () */
+  INT64 last_force_flush_msec;
+  bool flush_failed;		/* the last log_force_flush () failed */
+  /* send one more periodic request although no commit returned since the last one: the server's log flush daemon
+   * lowers its request flag only after it has written, so a request that comes while it writes is lost */
+  bool flush_recheck;
+  bool remove_flush_failed;	/* la_remove_archive_logs kept the archives for want of a flush */
+  int new_log_wait_usec;	/* the next wait for new log (la_wait_new_log) */
   int status;
   bool is_apply_info_updated;	/* whether catalog is partially updated or not */
 
@@ -520,6 +538,9 @@ static void la_invalidate_page_buffer (LA_CACHE_BUFFER * cache_buffer);
 static void la_decache_page_buffers (LOG_PAGEID from, LOG_PAGEID to);
 
 static int la_find_required_lsa (LOG_LSA * required_lsa);
+static int la_force_flush (bool wait);
+static int la_maybe_force_flush (void);
+static void la_wait_new_log (void);
 
 static int la_get_ha_apply_info (const char *log_path, const char *prefix_name, LA_HA_APPLY_INFO * ha_apply_info);
 static int la_insert_ha_apply_info (DB_DATETIME * creation_time);
@@ -2109,6 +2130,7 @@ la_get_last_ha_applied_info (void)
     {
       la_Info.required_lsa = act_log->log_hdr->eof_lsa;
     }
+  la_Info.committed_required_lsa = la_Info.required_lsa;
 
   if (LSA_ISNULL (&la_Info.committed_lsa))
     {
@@ -2144,6 +2166,12 @@ la_get_last_ha_applied_info (void)
     }
 
   (void) db_commit_transaction ();
+  /* a first row lost to a crash of the slave server lets the next start skip the log in between */
+  res = la_force_flush (true);
+  if (res != NO_ERROR)
+    {
+      return res;
+    }
 
   LSA_COPY (&la_Info.last_committed_lsa, &la_Info.committed_lsa);
   LSA_COPY (&la_Info.last_committed_rep_lsa, &la_Info.committed_rep_lsa);
@@ -2335,6 +2363,7 @@ la_delete_ha_apply_info (void)
     }
 
   (void) db_commit_transaction ();
+  (void) la_force_flush (true);
 
   return res;
 
@@ -8059,6 +8088,16 @@ la_change_state (void)
 	  return error;
 	}
 
+      /* promotion may finish inside the done request: every applied commit must be on disk by then */
+      if (new_state == HA_LOG_APPLIER_STATE_DONE)
+	{
+	  error = la_force_flush (true);
+	  if (error != NO_ERROR)
+	    {
+	      return error;
+	    }
+	}
+
       error = boot_notify_ha_log_applier_state ((HA_LOG_APPLIER_STATE) new_state);
       if (error == NO_ERROR)
 	{
@@ -8079,6 +8118,97 @@ la_change_state (void)
     }
 
   return error;
+}
+
+static INT64
+la_monotonic_msec (void)
+{
+  struct timespec ts;
+
+  clock_gettime (CLOCK_MONOTONIC, &ts);
+  return (INT64) ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/*
+ * la_force_flush() - have the slave server flush every commit that has returned so far
+ *   return: NO_ERROR or error code
+ *   wait(in): wait until the flush is done; false only starts it (the periodic flush, so the applier keeps applying
+ *             while the server writes)
+ */
+static int
+la_force_flush (bool wait)
+{
+  int error;
+
+  if (!prm_get_bool_value (PRM_ID_HA_APPLY_LAZY_COMMIT))
+    {
+      /* the server flushes every applier commit itself */
+      return NO_ERROR;
+    }
+
+  error = log_force_flush (wait);
+  if (error == ER_NET_UNKNOWN_SERVER_REQ)
+    {
+      /* an older server flushes every applier commit itself: stop asking for the rest of this process */
+      prm_set_bool_value (PRM_ID_HA_APPLY_LAZY_COMMIT, false);
+      return NO_ERROR;
+    }
+  la_Info.last_force_flush_msec = la_monotonic_msec ();
+  if (error == NO_ERROR)
+    {
+      la_Info.unflushed_commit = false;
+      if (wait)
+	{
+	  /* every commit returned so far is on disk */
+	  la_Info.flush_recheck = false;
+	}
+    }
+  else if (!ER_IS_SERVER_DOWN_ERROR (error) && !la_Info.flush_failed)
+    {
+      char buffer[LINE_MAX];
+
+      /* once per run of failures: copied archives are kept until a flush succeeds */
+      snprintf (buffer, sizeof (buffer), "log flush request failed (error %d); copied log archives are kept", error);
+      er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_HA_GENERIC_ERROR, 1, buffer);
+    }
+  la_Info.flush_failed = (error != NO_ERROR);
+  return error;
+}
+
+/*
+ * la_maybe_force_flush() - with ha_apply_lazy_commit, start a flush once per ha_apply_flush_interval_in_msecs after a
+ *   commit, without waiting for it
+ *   return: NO_ERROR or error code
+ */
+static int
+la_maybe_force_flush (void)
+{
+  int interval = prm_get_integer_value (PRM_ID_HA_APPLY_FLUSH_INTERVAL_IN_MSECS);
+  bool had_commit = la_Info.unflushed_commit;
+  int error;
+
+  if (!prm_get_bool_value (PRM_ID_HA_APPLY_LAZY_COMMIT) || interval <= 0 || (!had_commit && !la_Info.flush_recheck))
+    {
+      return NO_ERROR;
+    }
+  if (la_monotonic_msec () - la_Info.last_force_flush_msec < interval)
+    {
+      return NO_ERROR;
+    }
+  error = la_force_flush (false);
+  if (error == NO_ERROR)
+    {
+      /* one more request follows a request made for commits, but not the extra request itself */
+      la_Info.flush_recheck = had_commit;
+    }
+  return error;
+}
+
+static void
+la_wait_new_log (void)
+{
+  usleep (la_Info.new_log_wait_usec);
+  la_Info.new_log_wait_usec = MIN (la_Info.new_log_wait_usec * 2, LA_NEW_LOG_WAIT_MAX_USEC);
 }
 
 /*
@@ -8111,6 +8241,12 @@ la_log_commit (bool update_commit_time)
   if (res > 0)
     {
       error = la_commit_transaction ();
+      if (error == NO_ERROR)
+	{
+	  la_Info.committed_required_lsa = la_Info.required_lsa;
+	  la_Info.unflushed_commit = true;
+	  (void) la_maybe_force_flush ();
+	}
     }
   else
     {
@@ -8492,6 +8628,13 @@ la_init (const char *log_path, const int max_mem_size)
   LSA_SET_NULL (&la_Info.append_lsa);
   LSA_SET_NULL (&la_Info.eof_lsa);
   LSA_SET_NULL (&la_Info.required_lsa);
+  LSA_SET_NULL (&la_Info.committed_required_lsa);
+  la_Info.unflushed_commit = false;
+  la_Info.last_force_flush_msec = 0;
+  la_Info.flush_failed = false;
+  la_Info.flush_recheck = false;
+  la_Info.remove_flush_failed = false;
+  la_Info.new_log_wait_usec = LA_NEW_LOG_WAIT_MIN_USEC;
   LSA_SET_NULL (&la_Info.final_lsa);
   LSA_SET_NULL (&la_Info.last_committed_lsa);
   LSA_SET_NULL (&la_Info.last_committed_rep_lsa);
@@ -9079,9 +9222,11 @@ la_remove_archive_logs (const char *db_name, int last_deleted_arv_num, int nxarv
   int current_arv_count;
   int i;
 
-  if (LA_LOG_IS_IN_ARCHIVE (la_Info.required_lsa.pageid))
+  la_Info.remove_flush_failed = false;
+
+  if (LA_LOG_IS_IN_ARCHIVE (la_Info.committed_required_lsa.pageid))
     {
-      error = la_find_archive_num (&required_arv_num, la_Info.required_lsa.pageid);
+      error = la_find_archive_num (&required_arv_num, la_Info.committed_required_lsa.pageid);
       if (error != NO_ERROR)
 	{
 	  return last_deleted_arv_num;
@@ -9106,6 +9251,19 @@ la_remove_archive_logs (const char *db_name, int last_deleted_arv_num, int nxarv
       if (max_arv_count_to_delete < last_arv_num_to_delete - first_arv_num_to_delete + 1)
 	{
 	  last_arv_num_to_delete = first_arv_num_to_delete + max_arv_count_to_delete - 1;
+	}
+
+      /* an archive goes only after the commit that holds committed_required_lsa is on disk; after a failed flush,
+       * the next try waits a second */
+      if (la_Info.flush_failed && la_monotonic_msec () - la_Info.last_force_flush_msec < 1000)
+	{
+	  la_Info.remove_flush_failed = true;
+	  return last_deleted_arv_num;
+	}
+      if (la_force_flush (true) != NO_ERROR)
+	{
+	  la_Info.remove_flush_failed = true;
+	  return last_deleted_arv_num;
 	}
 
       for (i = first_arv_num_to_delete; i <= last_arv_num_to_delete; i++)
@@ -9667,6 +9825,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
   int now = 0, last_eof_time = 0;
   LOG_LSA last_eof_lsa;
   int time_commit_interval;
+  int commit_threshold;
   int delay_hist[LA_NUM_DELAY_HISTORY];
   int remove_arv_interval_in_secs;
   int max_arv_count_to_delete = 0;
@@ -9842,6 +10001,14 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 	      break;
 	    }
 
+	  /* every round of this loop passes here, also while it waits for new log */
+	  error = la_maybe_force_flush ();
+	  if (ER_IS_SERVER_DOWN_ERROR (error))
+	    {
+	      la_shutdown ();
+	      return error;
+	    }
+
 	  if (last_nxarv_num == 0)
 	    {
 	      last_nxarv_num = la_Info.act_log.log_hdr->nxarv_num;
@@ -9868,7 +10035,10 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 		{
 		  (void) la_update_last_deleted_arv_num (la_Info.log_path_lockf_vdes, la_Info.last_deleted_archive_num);
 		}
-	      last_nxarv_num = la_Info.act_log.log_hdr->nxarv_num;
+	      if (!la_Info.remove_flush_failed)
+		{
+		  last_nxarv_num = la_Info.act_log.log_hdr->nxarv_num;
+		}
 
 	      la_Info.last_time_archive_deleted = time (NULL);
 	      max_arv_count_to_delete = 0;
@@ -9934,7 +10104,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 
 	  if (final_log_hdr.eof_lsa.load ().pageid < la_Info.final_lsa.pageid)
 	    {
-	      usleep (100 * 1000);
+	      la_wait_new_log ();
 	      continue;
 	    }
 
@@ -9966,7 +10136,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 				"requested pageid (%lld) is greater than append_las.pageid (%lld) in log header",
 				(long long int) la_Info.final_lsa.pageid,
 				(long long int) final_log_hdr.append_lsa.load ().pageid);
-		  usleep (100 * 1000);
+		  la_wait_new_log ();
 		  continue;
 		}
 
@@ -10032,7 +10202,7 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 				(long long int) final_log_hdr.append_lsa.load ().pageid);
 #endif
 		  /* wait a moment and retry it */
-		  usleep (100 * 1000);
+		  la_wait_new_log ();
 		  continue;
 		}
 	      else
@@ -10166,7 +10336,14 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 	  /* commit */
 	  la_get_adaptive_time_commit_interval (&time_commit_interval, delay_hist);
 
-	  error = la_check_time_commit (&time_commit, time_commit_interval);
+	  commit_threshold = time_commit_interval;
+	  if (!prm_get_bool_value (PRM_ID_HA_APPLY_LAZY_COMMIT))
+	    {
+	      commit_threshold = MAX (commit_threshold, MIN (LA_MIN_COMMIT_INTERVAL_MSEC,
+							     prm_get_integer_value
+							     (PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS)));
+	    }
+	  error = la_check_time_commit (&time_commit, commit_threshold);
 	  if (error != NO_ERROR)
 	    {
 	      if (ER_IS_SERVER_DOWN_ERROR (error) || LA_IS_FLUSH_ERROR (error))
@@ -10224,9 +10401,10 @@ la_apply_log_file (const char *database_name, const char *log_path, const int ma
 	  /* there is no something new */
 	  if (LSA_EQ (&old_lsa, &la_Info.final_lsa))
 	    {
-	      usleep (100 * 1000);
+	      la_wait_new_log ();
 	      continue;
 	    }
+	  la_Info.new_log_wait_usec = LA_NEW_LOG_WAIT_MIN_USEC;
 	}			/* while (!LSA_ISNULL (&la_Info.final_lsa) && la_applier_need_shutdown == false) */
     }
   while (la_applier_need_shutdown == false);
@@ -10313,6 +10491,8 @@ la_delay_replica (time_t eot_time)
 		{
 		  return error;
 		}
+	      /* the pause below has no end */
+	      (void) la_force_flush (true);
 
 	      snprintf (buffer, sizeof (buffer),
 			"applylogdb paused since it reached a log record committed on master at %s or later.\n"
@@ -10328,6 +10508,7 @@ la_delay_replica (time_t eot_time)
 	{
 	  while ((time (NULL) - eot_time) < replica_delay)
 	    {
+	      (void) la_maybe_force_flush ();
 	      LA_SLEEP (0, 100 * 1000);
 	    }
 	}

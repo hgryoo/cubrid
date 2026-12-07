@@ -1513,6 +1513,12 @@ css_transit_ha_server_state (THREAD_ENTRY * thread_p, HA_SERVER_STATE req_state)
 	  new_state = table->next_state;
 	  /* append a dummy log record for LFT to wake LWTs up */
 	  log_append_ha_server_state (thread_p, new_state);
+	  if (new_state == HA_SERVER_STATE_ACTIVE && !HA_DISABLED ())
+	    {
+	      /* log_append_ha_server_state waits for the flush only with async_commit off: every applier commit
+	       * must be on disk before this server takes commits as active */
+	      logpb_force_flush_pages (thread_p);
+	    }
 	  if (!HA_DISABLED ())
 	    {
 	      er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_CSS_SERVER_HA_MODE_CHANGE, 2,
@@ -1696,6 +1702,10 @@ css_change_ha_server_state (THREAD_ENTRY * thread_p, HA_SERVER_STATE state, bool
 	  ha_Server_state = state;
 	  /* append a dummy log record for LFT to wake LWTs up */
 	  log_append_ha_server_state (thread_p, state);
+	  if (state == HA_SERVER_STATE_ACTIVE && !HA_DISABLED ())
+	    {
+	      logpb_force_flush_pages (thread_p);
+	    }
 	  if (!HA_DISABLED ())
 	    {
 	      er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_CSS_SERVER_HA_MODE_CHANGE, 2,

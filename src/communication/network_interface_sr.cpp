@@ -2831,6 +2831,35 @@ slog_checkpoint (THREAD_ENTRY *thread_p, unsigned int rid, char *request, int re
   css_send_data_to_client (thread_p->conn_entry, rid, reply, OR_ALIGNED_BUF_SIZE (a_reply));
 }
 
+/*
+ * slog_force_flush - flush the log appended so far and reply after it, or wake the log flush daemon and reply at once
+ */
+void
+slog_force_flush (THREAD_ENTRY *thread_p, unsigned int rid, char *request, int reqlen)
+{
+  OR_ALIGNED_BUF (OR_INT_SIZE) a_reply;
+  char *reply = OR_ALIGNED_BUF_START (a_reply);
+  int wait = 1;
+
+  /* a request without the argument is taken as one that waits */
+  if (reqlen >= OR_INT_SIZE)
+    {
+      (void) or_unpack_int (request, &wait);
+    }
+  if (wait)
+    {
+      logpb_force_flush_pages (thread_p);
+    }
+  else
+    {
+      /* the daemon writes everything appended by the time it runs, as for an asynchronous commit */
+      log_wakeup_log_flush_daemon ();
+    }
+
+  (void) or_pack_errcode (reply, NO_ERROR);
+  css_send_data_to_client (thread_p->conn_entry, rid, reply, OR_ALIGNED_BUF_SIZE (a_reply));
+}
+
 #if defined(ENABLE_UNUSED_FUNCTION)
 /*
  * slogtb_has_updated -
