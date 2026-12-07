@@ -101,6 +101,19 @@ struct vacuum_heap_object
   OID oid;			/* Object OID. */
 };
 
+/* an insert MVCCID a vacuum job removes from a b-tree object, collected so that the objects of one leaf share a
+ * descent; its key is a copy at key_offset in the worker's key area */
+typedef struct vacuum_btree_insid VACUUM_BTREE_INSID;
+struct vacuum_btree_insid
+{
+  BTID btid;
+  OID oid;
+  OID class_oid;
+  MVCCID insid;
+  int key_offset;
+  int key_size;
+};
+
 /* VACUUM_WORKER - Vacuum worker information */
 typedef struct vacuum_worker VACUUM_WORKER;
 struct vacuum_worker
@@ -114,6 +127,13 @@ struct vacuum_worker
   VACUUM_HEAP_OBJECT *heap_objects;	/* Heap objects collected during a vacuum job. */
   int heap_objects_capacity;	/* Capacity of heap objects buffer. */
   int n_heap_objects;		/* Number of stored heap objects. */
+
+  VACUUM_BTREE_INSID *btree_insids;	/* b-tree insert MVCCIDs collected during a vacuum job */
+  int btree_insids_capacity;
+  int n_btree_insids;
+  char *btree_insid_keys;	/* their keys */
+  int btree_insid_keys_capacity;
+  int btree_insid_keys_size;
 
   char *undo_data_buffer;	/* Buffer to save log undo data */
   int undo_data_buffer_capacity;	/* Capacity of log undo data buffer */

@@ -831,6 +831,9 @@ extern int btree_vacuum_insert_mvccid (THREAD_ENTRY * thread_p, BTID * btid, OR_
 				       OID * class_oid, MVCCID insert_mvccid);
 extern int btree_vacuum_object (THREAD_ENTRY * thread_p, BTID * btid, OR_BUF * buffered_key, OID * oid, OID * class_oid,
 				MVCCID delete_mvccid);
+typedef struct vacuum_btree_insid VACUUM_BTREE_INSID;
+extern int btree_vacuum_insert_mvccid_batch (THREAD_ENTRY * thread_p, const VACUUM_BTREE_INSID * insids, int count,
+					     const char *key_area, int *next);
 extern int btree_update (THREAD_ENTRY * thread_p, BTID * btid, DB_VALUE * old_key, DB_VALUE * new_key, OID * cls_oid,
 			 OID * oid, int op_type, btree_unique_stats * unique_stat_info, int *unique,
 			 MVCC_REC_HEADER * p_mvcc_rec_header);

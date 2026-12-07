@@ -62,6 +62,7 @@
 #include "tde.h"
 #include "util_func.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -712,6 +713,9 @@ static void vacuum_finalize_worker (THREAD_ENTRY * thread_p, VACUUM_WORKER * wor
 static int vacuum_compare_heap_object (const void *a, const void *b);
 static int vacuum_collect_heap_objects (THREAD_ENTRY * thread_p, VACUUM_WORKER * worker, OID * oid, VFID * vfid);
 static void vacuum_cleanup_collected_by_vfid (VACUUM_WORKER * worker, VFID * vfid);
+static int vacuum_collect_btree_insid (VACUUM_WORKER * worker, const BTID * btid, const OR_BUF * key_buf,
+				       const OID * oid, const OID * class_oid, MVCCID insid);
+static int vacuum_btree_insids (THREAD_ENTRY * thread_p, VACUUM_WORKER * worker);
 static int vacuum_heap (THREAD_ENTRY * thread_p, VACUUM_WORKER * worker, MVCCID threshold_mvccid, bool was_interrupted);
 static int vacuum_heap_prepare_record (THREAD_ENTRY * thread_p, VACUUM_HEAP_HELPER * helper);
 static int vacuum_heap_prepare_oos_vfid (THREAD_ENTRY * thread_p, VACUUM_HEAP_HELPER * helper, bool * pages_released);
@@ -1297,6 +1301,10 @@ vacuum_initialize (THREAD_ENTRY * thread_p, int vacuum_log_block_npages, VFID * 
   vacuum_Master.private_lru_index = -1;
   vacuum_Master.heap_objects = NULL;
   vacuum_Master.heap_objects_capacity = 0;
+  vacuum_Master.btree_insids = NULL;
+  vacuum_Master.btree_insids_capacity = 0;
+  vacuum_Master.btree_insid_keys = NULL;
+  vacuum_Master.btree_insid_keys_capacity = 0;
   vacuum_Master.prefetch_log_buffer = NULL;
   vacuum_Master.prefetch_first_pageid = NULL_PAGEID;
   vacuum_Master.prefetch_last_pageid = NULL_PAGEID;
@@ -1317,6 +1325,10 @@ vacuum_initialize (THREAD_ENTRY * thread_p, int vacuum_log_block_npages, VFID * 
       vacuum_Workers[i].private_lru_index = pgbuf_assign_private_lru (thread_p);
       vacuum_Workers[i].heap_objects = NULL;
       vacuum_Workers[i].heap_objects_capacity = 0;
+      vacuum_Workers[i].btree_insids = NULL;
+      vacuum_Workers[i].btree_insids_capacity = 0;
+      vacuum_Workers[i].btree_insid_keys = NULL;
+      vacuum_Workers[i].btree_insid_keys_capacity = 0;
       vacuum_Workers[i].prefetch_log_buffer = NULL;
       vacuum_Workers[i].prefetch_first_pageid = NULL_PAGEID;
       vacuum_Workers[i].prefetch_last_pageid = NULL_PAGEID;
@@ -3641,6 +3653,8 @@ vacuum_process_log_block (THREAD_ENTRY * thread_p, VACUUM_DATA_ENTRY * data, boo
 
   /* Initialize stored heap objects. */
   worker->n_heap_objects = 0;
+  worker->n_btree_insids = 0;
+  worker->btree_insid_keys_size = 0;
 
   /* set was_interrupted flag to tell vacuum_heap_page that some safe-guard have to behave differently. interruptions
    * are usually marked in blockid, however sa_mode_partial_block can also be interrupted and will no flag is set in
@@ -3827,7 +3841,14 @@ vacuum_process_log_block (THREAD_ENTRY * thread_p, VACUUM_DATA_ENTRY * data, boo
 			     "class_oid(%d, %d, %d), purpose=rem_insid, mvccid=%llu, based on %lld|%d",
 			     BTID_AS_ARGS (btid_int.sys_btid), OID_AS_ARGS (&oid), OID_AS_ARGS (&class_oid),
 			     (unsigned long long int) mvccid, LSA_AS_ARGS (&rcv_lsa));
-	      error_code = btree_vacuum_insert_mvccid (thread_p, btid_int.sys_btid, &key_buf, &oid, &class_oid, mvccid);
+	      /* removed with the objects of the same leaf after the loop (vacuum_btree_insids) */
+	      if (vacuum_collect_btree_insid (worker, btid_int.sys_btid, &key_buf, &oid, &class_oid, mvccid) !=
+		  NO_ERROR)
+		{
+		  er_clear ();
+		  error_code =
+		    btree_vacuum_insert_mvccid (thread_p, btid_int.sys_btid, &key_buf, &oid, &class_oid, mvccid);
+		}
 	    }
 	  else
 	    {
@@ -3917,6 +3938,13 @@ vacuum_process_log_block (THREAD_ENTRY * thread_p, VACUUM_DATA_ENTRY * data, boo
 
   assert (worker->state == VACUUM_WORKER_STATE_EXECUTE);
   assert (!LOG_FIND_CURRENT_TDES (thread_p)->is_under_sysop ());
+
+  /* b-tree before heap, as the records were processed */
+  error_code = vacuum_btree_insids (thread_p, worker);
+  if (error_code != NO_ERROR)
+    {
+      goto end;
+    }
 
   error_code = vacuum_heap (thread_p, worker, threshold_mvccid, was_interrupted);
   if (error_code != NO_ERROR)
@@ -4068,6 +4096,16 @@ vacuum_finalize_worker (THREAD_ENTRY * thread_p, VACUUM_WORKER * worker_info)
   if (worker_info->heap_objects != NULL)
     {
       free_and_init (worker_info->heap_objects);
+    }
+  if (worker_info->btree_insids != NULL)
+    {
+      free_and_init (worker_info->btree_insids);
+      worker_info->btree_insids_capacity = 0;
+    }
+  if (worker_info->btree_insid_keys != NULL)
+    {
+      free_and_init (worker_info->btree_insid_keys);
+      worker_info->btree_insid_keys_capacity = 0;
     }
   if (worker_info->undo_data_buffer != NULL)
     {
@@ -7382,6 +7420,17 @@ static void
 vacuum_cleanup_collected_by_vfid (VACUUM_WORKER * worker, VFID * vfid)
 {
   int start, end;
+  int kept = 0;
+
+  /* a dropped index: the dropper waits only until this worker has seen the drop */
+  for (int i = 0; i < worker->n_btree_insids; i++)
+    {
+      if (!VFID_EQ (&worker->btree_insids[i].btid.vfid, vfid))
+	{
+	  worker->btree_insids[kept++] = worker->btree_insids[i];
+	}
+    }
+  worker->n_btree_insids = kept;
 
   /* Sort collected. */
   qsort (worker->heap_objects, worker->n_heap_objects, sizeof (VACUUM_HEAP_OBJECT), vacuum_compare_heap_object);
@@ -7409,6 +7458,116 @@ vacuum_cleanup_collected_by_vfid (VACUUM_WORKER * worker, VFID * vfid)
       /* Update number of objects. */
       worker->n_heap_objects -= (end - start);
     }
+}
+
+/*
+ * vacuum_collect_btree_insid () - Keep an insert MVCCID to remove, with a copy of its key, until the end of the job.
+ *
+ * return      : NO_ERROR, or ER_OUT_OF_VIRTUAL_MEMORY: the caller removes it at once.
+ */
+static int
+vacuum_collect_btree_insid (VACUUM_WORKER * worker, const BTID * btid, const OR_BUF * key_buf, const OID * oid,
+			    const OID * class_oid, MVCCID insid)
+{
+  int key_size = CAST_BUFLEN (key_buf->endptr - key_buf->ptr);
+  VACUUM_BTREE_INSID *entry;
+
+  if (worker->n_btree_insids == worker->btree_insids_capacity)
+    {
+      int capacity = MAX (worker->btree_insids_capacity * 2, VACUUM_DEFAULT_HEAP_OBJECT_BUFFER_SIZE);
+      void *buf = realloc (worker->btree_insids, capacity * sizeof (VACUUM_BTREE_INSID));
+
+      if (buf == NULL)
+	{
+	  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1,
+		  capacity * sizeof (VACUUM_BTREE_INSID));
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
+	}
+      worker->btree_insids = (VACUUM_BTREE_INSID *) buf;
+      worker->btree_insids_capacity = capacity;
+    }
+  if (worker->btree_insid_keys_size + key_size > worker->btree_insid_keys_capacity)
+    {
+      int capacity = MAX (worker->btree_insid_keys_capacity * 2, worker->btree_insid_keys_size + key_size);
+      void *buf;
+
+      capacity = MAX (capacity, IO_PAGESIZE);
+      buf = realloc (worker->btree_insid_keys, capacity);
+      if (buf == NULL)
+	{
+	  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, capacity);
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
+	}
+      worker->btree_insid_keys = (char *) buf;
+      worker->btree_insid_keys_capacity = capacity;
+    }
+
+  entry = &worker->btree_insids[worker->n_btree_insids++];
+  BTID_COPY (&entry->btid, btid);
+  COPY_OID (&entry->oid, oid);
+  COPY_OID (&entry->class_oid, class_oid);
+  entry->insid = insid;
+  entry->key_offset = worker->btree_insid_keys_size;
+  entry->key_size = key_size;
+  memcpy (worker->btree_insid_keys + entry->key_offset, key_buf->ptr, key_size);
+  worker->btree_insid_keys_size += key_size;
+  return NO_ERROR;
+}
+
+/*
+ * vacuum_btree_insids () - Remove the collected insert MVCCIDs, one descent for the objects of a leaf.
+ *
+ * return      : NO_ERROR, or the error of an interruption on shutdown.
+ */
+static int
+vacuum_btree_insids (THREAD_ENTRY * thread_p, VACUUM_WORKER * worker)
+{
+  // *INDENT-OFF*
+  /* stable: within a b-tree the objects keep the order of the records */
+  std::stable_sort (worker->btree_insids, worker->btree_insids + worker->n_btree_insids,
+		    [] (const VACUUM_BTREE_INSID & a, const VACUUM_BTREE_INSID & b)
+		    {
+		      if (a.btid.vfid.volid != b.btid.vfid.volid)
+			{
+			  return a.btid.vfid.volid < b.btid.vfid.volid;
+			}
+		      return a.btid.vfid.fileid < b.btid.vfid.fileid;
+		    });
+  // *INDENT-ON*
+
+  for (int next = 0; next < worker->n_btree_insids;)
+    {
+#if defined (SERVER_MODE)
+      BTID btid = worker->btree_insids[next].btid;
+#endif
+      int error_code;
+
+      thread_p->read_ovfl_pages_count = 0;
+      error_code =
+	btree_vacuum_insert_mvccid_batch (thread_p, worker->btree_insids, worker->n_btree_insids,
+					  worker->btree_insid_keys, &next);
+#if defined (SERVER_MODE)
+      if (thread_p->read_ovfl_pages_count >= g_ovfp_threshold_mgr.get_threshold_page_cnt ())
+	{
+	  g_ovfp_threshold_mgr.add_read_pages_count (thread_p, worker->idx, &btid, thread_p->read_ovfl_pages_count);
+	}
+#endif
+      if (error_code != NO_ERROR)
+	{
+	  if (thread_p->shutdown)
+	    {
+	      // interrupted on shutdown
+	      return error_code;
+	    }
+	  // unexpected case
+	  assert_release (false);
+	  vacuum_er_log (VACUUM_ER_LOG_BTREE | VACUUM_ER_LOG_WORKER, "Error removing insert MVCCID: error_code=%d",
+			 error_code);
+	  er_clear ();
+	}
+    }
+
+  return NO_ERROR;
 }
 
 #if defined (SERVER_MODE)

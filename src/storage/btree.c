@@ -738,6 +738,19 @@ btree_insert_helper::btree_insert_helper ()
  * data into one argument.
  */
 typedef struct btree_delete_helper BTREE_DELETE_HELPER;
+/* the insert MVCCIDs a vacuum job batches: one descent goes on with the objects after it while they are in its leaf */
+typedef struct btree_insid_batch BTREE_INSID_BATCH;
+struct btree_insid_batch
+{
+  const VACUUM_BTREE_INSID *insids;
+  int count;
+  const char *key_area;
+  int next;			/* the first object not processed yet */
+};
+
+/* objects one descent processes in its leaf; the leaf stays write latched meanwhile */
+#define BTREE_INSID_BATCH_PER_LEAF 64
+
 struct btree_delete_helper
 {
   BTREE_OBJECT_INFO object_info;	/* Object info required for b-tree. */
@@ -770,6 +783,8 @@ struct btree_delete_helper
   /* Performance tracker. */
   PERF_UTIME_TRACKER time_track;
 
+  BTREE_INSID_BATCH *insid_batch;	/* vacuum of a batch of insert MVCCIDs */
+
   // *INDENT-OFF*
   btree_delete_helper ();
   // *INDENT-ON*
@@ -800,6 +815,7 @@ btree_delete_helper::btree_delete_helper ()
   , reference_lsa (LSA_INITIALIZER)
   , is_system_op_started (false)
   , time_track (PERF_UTIME_TRACKER_INITIALIZER)
+  , insid_batch (NULL)
 {
 }
 // *INDENT-ON*
@@ -1670,7 +1686,8 @@ static void btree_key_record_check_no_visible (THREAD_ENTRY * thread_p, BTID_INT
 static int btree_delete_internal (THREAD_ENTRY * thread_p, BTID * btid, OID * oid, OID * class_oid,
 				  BTREE_MVCC_INFO * mvcc_info, DB_VALUE * key, OR_BUF * buffered_key, int *unique,
 				  int op_type, btree_unique_stats * unique_stat_info, BTREE_MVCC_INFO * match_mvccinfo,
-				  LOG_LSA * undo_nxlsa, BTREE_OBJECT_INFO * second_obj_info, BTREE_OP_PURPOSE purpose);
+				  LOG_LSA * undo_nxlsa, BTREE_OBJECT_INFO * second_obj_info, BTREE_OP_PURPOSE purpose,
+				  BTREE_INSID_BATCH * insid_batch = NULL);
 static int btree_fix_root_for_delete (THREAD_ENTRY * thread_p, BTID * btid, BTID_INT * btid_int, DB_VALUE * key,
 				      PAGE_PTR * root_page, bool * is_leaf, BTREE_SEARCH_KEY_HELPER * search_key,
 				      bool * stop, bool * restart, void *other_args);
@@ -1712,6 +1729,10 @@ static int btree_leaf_remove_object (THREAD_ENTRY * thread_p, DB_VALUE * key, BT
 static int btree_key_remove_insert_mvccid (THREAD_ENTRY * thread_p, BTID_INT * btid_int, DB_VALUE * key,
 					   PAGE_PTR * leaf_page, BTREE_SEARCH_KEY_HELPER * search_key, bool * restart,
 					   void *other_args);
+static int btree_leaf_remove_insid (THREAD_ENTRY * thread_p, BTID_INT * btid_int, PAGE_PTR * leaf_page,
+				    BTREE_SEARCH_KEY_HELPER * search_key, BTREE_DELETE_HELPER * delete_helper);
+static int btree_leaf_remove_batched_insids (THREAD_ENTRY * thread_p, BTID_INT * btid_int, PAGE_PTR * leaf_page,
+					     BTREE_DELETE_HELPER * delete_helper);
 static void btree_record_remove_insid (THREAD_ENTRY * thread_p, BTID_INT * btid_int, RECDES * record,
 				       BTREE_NODE_TYPE node_type, int offset_to_object, char **rv_undo_data,
 				       char **rv_redo_data, int *displacement);
@@ -36263,6 +36284,43 @@ btree_vacuum_insert_mvccid (THREAD_ENTRY * thread_p, BTID * btid, OR_BUF * buffe
 }
 
 /*
+ * btree_vacuum_insert_mvccid_batch () - Remove the insert MVCCIDs of insids[*next] and of the objects after it that
+ *					 are in the same leaf, with one descent.
+ *
+ * return	   : Error code.
+ * thread_p (in)   : Thread entry.
+ * insids (in)	   : Objects sorted by b-tree; the order within a b-tree is kept.
+ * count (in)	   : Number of objects.
+ * key_area (in)   : Their keys, at key_offset.
+ * next (in/out)   : The first object to process; on return, the first object not processed. The objects passed are
+ *		     done even when an error is returned.
+ */
+int
+btree_vacuum_insert_mvccid_batch (THREAD_ENTRY * thread_p, const VACUUM_BTREE_INSID * insids, int count,
+				  const char *key_area, int *next)
+{
+  const VACUUM_BTREE_INSID *first = &insids[*next];
+  BTREE_INSID_BATCH batch = { insids, count, key_area, *next + 1 };
+  BTREE_MVCC_INFO mvcc_info = BTREE_MVCC_INFO_INITIALIZER;
+  BTREE_MVCC_INFO match_mvccinfo = BTREE_MVCC_INFO_INITIALIZER;
+  BTID btid = first->btid;
+  OID oid = first->oid;
+  OID class_oid = first->class_oid;
+  OR_BUF key_buf;
+  int error_code;
+
+  assert (*next < count);
+
+  or_init (&key_buf, (char *) key_area + first->key_offset, first->key_size);
+  BTREE_MVCC_INFO_SET_INSID (&match_mvccinfo, first->insid);
+  error_code = btree_delete_internal (thread_p, &btid, &oid, &class_oid, &mvcc_info, NULL, &key_buf, NULL,
+				      SINGLE_ROW_MODIFY, NULL, &match_mvccinfo, NULL, NULL,
+				      BTREE_OP_DELETE_VACUUM_INSID, &batch);
+  *next = batch.next;
+  return error_code;
+}
+
+/*
  * btree_vacuum_object () - Vacuum (remove) deleted object and all its info from b-tree key.
  *
  * return	      : Error code.
@@ -36466,7 +36524,8 @@ static int
 btree_delete_internal (THREAD_ENTRY * thread_p, BTID * btid, OID * oid, OID * class_oid,
 		       BTREE_MVCC_INFO * mvcc_info, DB_VALUE * key, OR_BUF * buffered_key, int *unique, int op_type,
 		       btree_unique_stats * unique_stat_info, BTREE_MVCC_INFO * match_mvccinfo, LOG_LSA * ref_lsa,
-		       BTREE_OBJECT_INFO * second_object_info, BTREE_OP_PURPOSE purpose)
+		       BTREE_OBJECT_INFO * second_object_info, BTREE_OP_PURPOSE purpose,
+		       BTREE_INSID_BATCH * insid_batch)
 {
   /* Structure used by internal functions. */
   BTREE_DELETE_HELPER delete_helper;
@@ -36524,6 +36583,7 @@ btree_delete_internal (THREAD_ENTRY * thread_p, BTID * btid, OID * oid, OID * cl
   COPY_OID (BTREE_DELETE_CLASS_OID (&delete_helper), class_oid);
   *BTREE_DELETE_MVCC_INFO (&delete_helper) = *mvcc_info;
   delete_helper.purpose = purpose;
+  delete_helper.insid_batch = insid_batch;
 
   /* Set operation type. */
   delete_helper.op_type = op_type;
@@ -38656,6 +38716,27 @@ btree_key_remove_insert_mvccid (THREAD_ENTRY * thread_p, BTID_INT * btid_int, DB
 {
   /* btree_delete_internal helper. */
   BTREE_DELETE_HELPER *delete_helper = (BTREE_DELETE_HELPER *) other_args;
+  int error_code = NO_ERROR;
+
+  assert (key != NULL && !DB_IS_NULL (key) && !btree_multicol_key_is_null (key));
+
+  btree_perf_track_traverse_time (thread_p, delete_helper);
+  error_code = btree_leaf_remove_insid (thread_p, btid_int, leaf_page, search_key, delete_helper);
+  btree_perf_track_time (thread_p, delete_helper);
+  if (error_code == NO_ERROR && delete_helper->insid_batch != NULL && !delete_helper->log_operations)
+    {
+      error_code = btree_leaf_remove_batched_insids (thread_p, btid_int, leaf_page, delete_helper);
+    }
+  return error_code;
+}
+
+/*
+ * btree_leaf_remove_insid () - Remove the insert MVCCID of the helper's object from its key in a write latched leaf.
+ */
+static int
+btree_leaf_remove_insid (THREAD_ENTRY * thread_p, BTID_INT * btid_int, PAGE_PTR * leaf_page,
+			 BTREE_SEARCH_KEY_HELPER * search_key, BTREE_DELETE_HELPER * delete_helper)
+{
   int offset_to_object = NOT_FOUND;	/* Offset to found object. */
   int error_code = NO_ERROR;	/* Error code. */
   PAGE_PTR found_page = NULL;	/* Page of found object. */
@@ -38681,14 +38762,12 @@ btree_key_remove_insert_mvccid (THREAD_ENTRY * thread_p, BTID_INT * btid_int, DB
 
   /* Assert expected arguments. */
   assert (btid_int != NULL);
-  assert (key != NULL && !DB_IS_NULL (key) && !btree_multicol_key_is_null (key));
   assert (leaf_page != NULL && *leaf_page != NULL && pgbuf_get_latch_mode (*leaf_page) >= PGBUF_LATCH_WRITE);
   assert (search_key != NULL);
   assert (delete_helper != NULL);
   assert (delete_helper->purpose == BTREE_OP_DELETE_VACUUM_INSID);
   assert (VACUUM_IS_THREAD_VACUUM_WORKER (thread_p));
 
-  btree_perf_track_traverse_time (thread_p, delete_helper);
 
   if (search_key->result == BTREE_KEY_FOUND)
     {
@@ -38815,8 +38894,80 @@ exit:
       pgbuf_unfix_and_init (thread_p, found_page);
     }
 
-  btree_perf_track_time (thread_p, delete_helper);
   return error_code;
+}
+
+/*
+ * btree_leaf_remove_batched_insids () - Go on with the batched objects after the helper's: while one is of the same
+ *					 b-tree and its key is in this leaf, remove its insert MVCCID here instead of a
+ *					 new descent.
+ */
+static int
+btree_leaf_remove_batched_insids (THREAD_ENTRY * thread_p, BTID_INT * btid_int, PAGE_PTR * leaf_page,
+				  BTREE_DELETE_HELPER * delete_helper)
+{
+  BTREE_INSID_BATCH *batch = delete_helper->insid_batch;
+  const PR_TYPE *pr_type = btid_int->key_type->type;
+  int error_code = NO_ERROR;
+
+  for (int in_leaf = 1; in_leaf < BTREE_INSID_BATCH_PER_LEAF && batch->next < batch->count; in_leaf++)
+    {
+      const VACUUM_BTREE_INSID *insid = &batch->insids[batch->next];
+      BTREE_SEARCH_KEY_HELPER search_key = BTREE_SEARCH_KEY_HELPER_INITIALIZER;
+      BTREE_MVCC_INFO match_mvccinfo = BTREE_MVCC_INFO_INITIALIZER;
+      DB_VALUE key;
+      OR_BUF key_buf;
+
+      if (!BTID_IS_EQUAL (&insid->btid, btid_int->sys_btid))
+	{
+	  break;
+	}
+
+      or_init (&key_buf, (char *) batch->key_area + insid->key_offset, insid->key_size);
+      db_make_null (&key);
+      error_code = pr_type->index_readval (&key_buf, &key, btid_int->key_type,
+					   pr_type->id == DB_TYPE_MIDXKEY ? insid->key_size : -1, false, NULL, 0);
+      if (error_code != NO_ERROR)
+	{
+	  ASSERT_ERROR ();
+	  return error_code;
+	}
+      if (DB_VALUE_DOMAIN_TYPE (&key) == DB_TYPE_MIDXKEY)
+	{
+	  key.data.midxkey.domain = btid_int->key_type;
+	}
+
+      /* the range check first: a compressed midxkey compares right only with keys of this leaf */
+      error_code = btree_leaf_is_key_between_min_max (thread_p, btid_int, *leaf_page, &key, &search_key);
+      if (error_code == NO_ERROR && search_key.result == BTREE_KEY_BETWEEN)
+	{
+	  error_code = btree_search_leaf_page (thread_p, btid_int, *leaf_page, &key, &search_key);
+	}
+      if (error_code != NO_ERROR || search_key.result != BTREE_KEY_FOUND)
+	{
+	  /* not here: a new descent finds it */
+	  pr_clear_value (&key);
+	  return error_code;
+	}
+
+      batch->next++;
+      COPY_OID (BTREE_DELETE_OID (delete_helper), &insid->oid);
+      COPY_OID (BTREE_DELETE_CLASS_OID (delete_helper), &insid->class_oid);
+      BTREE_MVCC_INFO_SET_INSID (&match_mvccinfo, insid->insid);
+      delete_helper->match_mvccinfo = match_mvccinfo;
+      delete_helper->object_info.mvcc_info = BTREE_MVCC_INFO_INITIALIZER;
+
+      PERF_UTIME_TRACKER_START (thread_p, &delete_helper->time_track);
+      error_code = btree_leaf_remove_insid (thread_p, btid_int, leaf_page, &search_key, delete_helper);
+      btree_perf_track_time (thread_p, delete_helper);
+      pr_clear_value (&key);
+      if (error_code != NO_ERROR)
+	{
+	  return error_code;
+	}
+    }
+
+  return NO_ERROR;
 }
 
 /*
