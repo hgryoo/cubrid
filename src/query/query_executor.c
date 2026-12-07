@@ -61,6 +61,7 @@
 #include "elo.h"
 #include "db_elo.h"
 #include "locator_sr.h"
+#include "transform.h"
 #include "heap_pending_record.hpp"
 #include "log_lsa.hpp"
 #include "log_volids.hpp"
@@ -1039,6 +1040,7 @@ static bool qexec_class_ends_locks_with_statement (THREAD_ENTRY * thread_p,
 						   UPDDEL_CLASS_INFO_INTERNAL * internal_class, const OID * class_oid);
 static bool qexec_start_statement_lock_scope (THREAD_ENTRY * thread_p);
 static bool qexec_statement_error_releases_locks (THREAD_ENTRY * thread_p);
+static bool qexec_delete_may_skip_row_locks (THREAD_ENTRY * thread_p, const DELETE_PROC_NODE * delete_);
 static bool qexec_spec_is_for_update (THREAD_ENTRY * thread_p, const ACCESS_SPEC_TYPE * spec);
 static bool qexec_is_value_error (int error);
 static bool qexec_defer_update_row (THREAD_ENTRY * thread_p, XASL_NODE * xasl);
@@ -20821,6 +20823,7 @@ qexec_execute_delete (THREAD_ENTRY * thread_p, XASL_NODE * xasl, XASL_STATE * xa
   LOCATOR_LOCK_POLICY lock_policy = LOCATOR_LOCK_AT_SELECT;	/* base_lock_policy, for the current class */
   UPDDEL_CLASS_INSTANCE_LOCK_INFO class_instance_lock_info, *p_class_instance_lock_info = NULL;
   bool wait_pass = false, writes;
+  bool skips_row_locks;		/* rows go LOCATOR_LOCK_AT_FORCE_ENTRYLESS where they would go ..._FORCE_TRANSIENT */
   QEXEC_SETTLE_STATE settle (thread_p);
 
   /* remote DELETE + local subquery sink: evaluate the WHERE subquery locally and push one remote
@@ -20898,6 +20901,7 @@ qexec_execute_delete (THREAD_ENTRY * thread_p, XASL_NODE * xasl, XASL_STATE * xa
       GOTO_EXIT_ON_ERROR;
     }
   wait_pass = settle.started;
+  skips_row_locks = !settle.started && qexec_delete_may_skip_row_locks (thread_p, delete_);
 
   /* This guarantees that the result list file will have a type list. Copying a list_id structure fails unless it has a
    * type list. */
@@ -21076,6 +21080,10 @@ scan_targets:
 	      lock_policy =
 		qexec_make_lock_policy_transient (thread_p, base_lock_policy, statement_ends_locks, internal_class,
 						  class_oid);
+	      if (skips_row_locks && lock_policy == LOCATOR_LOCK_AT_FORCE_TRANSIENT)
+		{
+		  lock_policy = LOCATOR_LOCK_AT_FORCE_ENTRYLESS;
+		}
 
 	      if (mvcc_reev_class_idx < mvcc_reev_class_cnt
 		  && mvcc_reev_classes[mvcc_reev_class_idx].class_index == class_oid_idx)
@@ -21345,6 +21353,7 @@ exit_on_error:
     {
       xtran_server_end_topop (thread_p, LOG_RESULT_TOPOP_ABORT, &lsa);
     }
+  lock_wake_after_entryless_undo (thread_p);
   /* as in qexec_execute_update (): after the undo */
   lock_transient_scope_end (thread_p, qexec_statement_error_releases_locks (thread_p));
 
@@ -39524,6 +39533,29 @@ qexec_statement_error_releases_locks (THREAD_ENTRY * thread_p)
 
   return (tdes != NULL && tdes->tran_abort_reason == TRAN_NORMAL
 	  && locator_statement_ends_row_locks (thread_p, STMT_ROW_CHANGE_UNCOMMITTED));
+}
+
+/*
+ * qexec_delete_may_skip_row_locks () - May the DELETE write a row no other transaction contends with no row lock?
+ *   return: true for a READ COMMITTED DELETE of one user class with no partitions, subclasses or LOB columns
+ *   thread_p(in):
+ *   delete_(in):
+ *
+ * Note: a row also needs the transient policy (qexec_make_lock_policy_transient ()); locator_delete_force_internal ()
+ *	 decides row by row.
+ */
+static bool
+qexec_delete_may_skip_row_locks (THREAD_ENTRY * thread_p, const DELETE_PROC_NODE * delete_)
+{
+  const UPDDEL_CLASS_INFO *cls = delete_->classes;
+
+  if (delete_->num_classes != 1 || cls->num_subclasses != 1 || cls->needs_pruning != DB_NOT_PARTITIONED_CLASS
+      || (cls->num_lob_attrs != NULL && cls->num_lob_attrs[0] > 0)
+      || logtb_find_current_isolation (thread_p) != TRAN_READ_COMMITTED)
+    {
+      return false;
+    }
+  return !oid_is_system_class (&cls->class_oid[0]) && !tf_is_catalog_class (&cls->class_oid[0]);
 }
 
 /*

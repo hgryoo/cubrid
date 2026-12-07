@@ -421,6 +421,16 @@ struct lk_transient_overlap
   int taker;			/* the depth of the scope that took the entry over */
 };
 
+/* rows a statement wrote with no entry on one class, which count toward its escalation (lock_entryless_granules ()) */
+#define LK_ENTRYLESS_CLASSES 4	/* for nested statements; a row of one more class takes the row lock */
+typedef struct lk_entryless_class LK_ENTRYLESS_CLASS;
+struct lk_entryless_class
+{
+  LK_ENTRY *class_entry;
+  LK_ENTRY *superclass_entry;	/* class_entry->class_entry unless that is the root class: counted too */
+  int rows;
+};
+
 /* a transaction's statement-scoped row lock counts: written by the one thread inside (lock_group), reset when it ends */
 typedef struct lk_tran_transient LK_TRAN_TRANSIENT;
 struct lk_tran_transient
@@ -433,6 +443,9 @@ struct lk_tran_transient
   LK_TRANSIENT_OVERLAP *overlap;	/* in the order of the takers' depths */
   int overlap_count;
   int overlap_size;
+  int entryless_rows;		/* rows the outermost statement wrote with no entry (lock_count_entryless_row ()) */
+  LK_ENTRYLESS_CLASS entryless[LK_ENTRYLESS_CLASSES];	/* those rows by class */
+  int entryless_count;
 };
 
 // *INDENT-OFF*
@@ -727,6 +740,9 @@ static void lock_end_transient_count (LK_TRAN_TRANSIENT * transient, LK_ENTRY * 
 static void lock_check_transient_marks (const LK_TRAN_LOCK * tran_lock, int ended);
 static void lock_release_transient_object_locks (THREAD_ENTRY * thread_p);
 static void lock_forget_transient_object_locks (THREAD_ENTRY * thread_p);
+static LK_ENTRYLESS_CLASS *lock_find_entryless_class (LK_TRAN_LOCK * tran_lock, int tran_index, const OID * class_oid,
+						      bool add);
+static int lock_entryless_granules (const LK_TRAN_LOCK * tran_lock, const LK_ENTRY * class_entry);
 static void lock_end_escalated_class_lock (THREAD_ENTRY * thread_p, bool lower);
 static void lock_withdraw_escalation_record (THREAD_ENTRY * thread_p, LK_TRAN_LOCK * tran_lock, LK_ENTRY * class_entry);
 static bool lock_grant_row_by_class_lock (THREAD_ENTRY * thread_p, int tran_index, LK_ENTRY * class_entry,
@@ -1347,6 +1363,8 @@ lock_reset_transient_state (LK_TRAN_LOCK * tran_lock)
   tran_lock->transient.scope = 0;
   tran_lock->transient.total = 0;
   tran_lock->transient.uncounted_from = 0;
+  tran_lock->transient.entryless_rows = 0;
+  tran_lock->transient.entryless_count = 0;
   tran_lock->escalated_count = 0;
   /* the outer totals are indexed by depth, so a transaction ending inside a scope leaves nothing to pop; overlaps
    * are rare, so their memory does not outlive the transaction */
@@ -3746,6 +3764,29 @@ lock_grant_waiting_entry (THREAD_ENTRY * thread_p, LK_RES * res_ptr, LK_ENTRY * 
 
 #if defined(SERVER_MODE)
 /*
+ * lock_entryless_granules () - Rows the outermost statement wrote with no entry, under a class entry
+ *   return: the rows counted on the class, and on its subclasses when it is their superclass entry
+ *
+ * Note: added to the entry's ngranules, which the rows would have raised with entries
+ *	 (lock_increment_class_granules ())
+ */
+static int
+lock_entryless_granules (const LK_TRAN_LOCK * tran_lock, const LK_ENTRY * class_entry)
+{
+  const LK_TRAN_TRANSIENT *transient = &tran_lock->transient;
+  int i, rows = 0;
+
+  for (i = 0; i < transient->entryless_count; i++)
+    {
+      if (transient->entryless[i].class_entry == class_entry || transient->entryless[i].superclass_entry == class_entry)
+	{
+	  rows += transient->entryless[i].rows;
+	}
+    }
+  return rows;
+}
+
+/*
  * lock_check_escalate- check if lcok counts over escalation limits or not
  *
  *   return: true if escalation is needed.
@@ -3790,12 +3831,14 @@ lock_check_escalate (THREAD_ENTRY * thread_p, LK_ENTRY * class_entry, LK_TRAN_LO
     {
       /* Superclass_entry points to a root class in a class hierarchy. Escalate locks only if the criteria for the
        * superclass is met. Superclass keeps a counter for all locks set in the hierarchy. */
-      if (superclass_entry->ngranules < prm_get_integer_value (PRM_ID_LK_ESCALATION_AT))
+      if (superclass_entry->ngranules + lock_entryless_granules (tran_lock, superclass_entry)
+	  < prm_get_integer_value (PRM_ID_LK_ESCALATION_AT))
 	{
 	  return false;
 	}
     }
-  else if (class_entry->ngranules < prm_get_integer_value (PRM_ID_LK_ESCALATION_AT))
+  else if (class_entry->ngranules + lock_entryless_granules (tran_lock, class_entry)
+	   < prm_get_integer_value (PRM_ID_LK_ESCALATION_AT))
     {
       return false;
     }
@@ -7590,6 +7633,12 @@ lock_transient_scope_end (THREAD_ENTRY * thread_p, bool release)
   assert (scope > LK_TRANSIENT_SCOPE_OPENERS
 	  || tran_lock->transient_scope_opener[scope - 1]
 	  == ((thread_p != NULL) ? thread_p : thread_get_thread_entry_info ()));
+  if (scope == 1)
+    {
+      /* the outermost statement ends: its rows with no entry stop counting toward escalation, as its row locks do */
+      tran_lock->transient.entryless_rows = 0;
+      tran_lock->transient.entryless_count = 0;
+    }
   if (tran_lock->transient.uncounted_from != 0 && scope >= tran_lock->transient.uncounted_from)
     {
       /* it counted nothing and set no total aside */
@@ -10094,6 +10143,194 @@ lock_is_held_only_by_writers (THREAD_ENTRY * thread_p, const OID * oid, const OI
   pthread_mutex_unlock (&res_ptr->res_mutex);
   return writers_only;
 #endif /* !SERVER_MODE */
+}
+
+/*
+ * lock_row_has_other_entry () - Does another transaction hold or wait for the row?  Asked by a delete that writes it
+ *				  with no row lock, under the row's page latch
+ *   return: true when one does
+ *   last_version_ours(in): the row's last version carries our insert id
+ *
+ * Note: while the last version is ours, holders that hold only X pass, as they do a locking writer
+ *	 (locator_lock_object_unless_ours ()).
+ */
+bool
+lock_row_has_other_entry (THREAD_ENTRY * thread_p, const OID * oid, const OID * class_oid, bool last_version_ours)
+{
+#if !defined (SERVER_MODE)
+  return false;
+#else /* !SERVER_MODE */
+  LK_RES_KEY search_key = lock_create_search_key (oid, class_oid);
+  int tran_index = LOG_FIND_THREAD_TRAN_INDEX (thread_p);
+  LK_RES *res_ptr;
+  LK_ENTRY *entry_ptr;
+  bool found = false;
+
+  res_ptr = lk_Gl.m_obj_hash_table.find (thread_p, search_key);
+  if (res_ptr == NULL)
+    {
+      return false;
+    }
+  /* find() leaves the resource mutex locked. */
+  if (!last_version_ours || !lock_res_held_only_by_writers (res_ptr))
+    {
+      for (entry_ptr = res_ptr->holder; entry_ptr != NULL && !found; entry_ptr = entry_ptr->next)
+	{
+	  found = (entry_ptr->tran_index != tran_index);
+	}
+      /* a waiter counts too: an owner asking for its row back waits with no holder (lock_ask_row_handoff ()) */
+      for (entry_ptr = res_ptr->waiter; entry_ptr != NULL && !found; entry_ptr = entry_ptr->next)
+	{
+	  found = (entry_ptr->tran_index != tran_index);
+	}
+    }
+  pthread_mutex_unlock (&res_ptr->res_mutex);
+  return found;
+#endif /* !SERVER_MODE */
+}
+
+#if defined (SERVER_MODE)
+/*
+ * lock_find_entryless_class () - The statement's count of rows with no entry on a class
+ *   return: the count; NULL when the class has no entry of ours, or when it has no count yet and add is false or no
+ *	     count is left
+ *   add(in): make the count when there is none
+ */
+static LK_ENTRYLESS_CLASS *
+lock_find_entryless_class (LK_TRAN_LOCK * tran_lock, int tran_index, const OID * class_oid, bool add)
+{
+  LK_TRAN_TRANSIENT *transient = &tran_lock->transient;
+  LK_ENTRYLESS_CLASS *class_count;
+  LK_ENTRY *class_entry;
+  int i;
+
+  for (i = 0; i < transient->entryless_count; i++)
+    {
+      if (OID_EQ (&transient->entryless[i].class_entry->res_head->key.oid, class_oid))
+	{
+	  return &transient->entryless[i];
+	}
+    }
+  if (!add || transient->entryless_count == LK_ENTRYLESS_CLASSES)
+    {
+      return NULL;
+    }
+  class_entry = lock_find_class_entry (tran_index, class_oid, NULL);
+  if (class_entry == NULL)
+    {
+      return NULL;
+    }
+  class_count = &transient->entryless[transient->entryless_count];
+  class_count->class_entry = class_entry;
+  class_count->superclass_entry = class_entry->class_entry;
+  if (class_count->superclass_entry != NULL && OID_IS_ROOTOID (&class_count->superclass_entry->res_head->key.oid))
+    {
+      class_count->superclass_entry = NULL;
+    }
+  class_count->rows = 0;
+  transient->entryless_count++;
+  return class_count;
+}
+#endif /* SERVER_MODE */
+
+/*
+ * lock_count_entryless_row () - Count a row the statement writes with no entry toward the escalation of its class
+ *   return: NO_ERROR, or the error of an escalation that rolls the transaction back (rollback_on_lock_escalation)
+ *   class_oid(in): class of the row
+ *   counted(out): false when the statement already counts rows on LK_ENTRYLESS_CLASSES other classes; the row takes
+ *		   the row lock then
+ *
+ * Note: counted and raised as a row lock request would be (lock_increment_class_granules ()); a row the class lock
+ *	 covers is not counted.
+ */
+int
+lock_count_entryless_row (THREAD_ENTRY * thread_p, const OID * class_oid, bool * counted)
+{
+#if !defined (SERVER_MODE)
+  *counted = true;
+  return NO_ERROR;
+#else /* !SERVER_MODE */
+  int tran_index = LOG_FIND_THREAD_TRAN_INDEX (thread_p);
+  LK_TRAN_LOCK *tran_lock = &lk_Gl.tran_lock_table[tran_index];
+  lock_group_guard guard (lock_guard_group (tran_index), thread_p, LK_GROUP_NEVER_REFUSED);
+  LK_ENTRYLESS_CLASS *class_count;
+  LOG_TDES *tdes;
+  int error_code;
+
+  class_count = lock_find_entryless_class (tran_lock, tran_index, class_oid, true);
+  *counted = (class_count != NULL || tran_lock->transient.entryless_count < LK_ENTRYLESS_CLASSES);
+  if (!*counted)
+    {
+      return NO_ERROR;
+    }
+  tran_lock->transient.entryless_rows++;
+  if (class_count == NULL || IS_WRITE_EXCLUSIVE_LOCK (class_count->class_entry->granted_mode))
+    {
+      return NO_ERROR;
+    }
+  class_count->rows++;
+
+  /* asked first with no mutex: lock_escalate_if_needed () asks again under hold_mutex */
+  if (lock_check_escalate (thread_p, class_count->class_entry, tran_lock)
+      && lock_escalate_if_needed (thread_p, class_count->class_entry, tran_index) == LK_NOTGRANTED_DUE_ABORTED)
+    {
+      tdes = LOG_FIND_TDES (tran_index);
+      if (tdes != NULL && tdes->tran_abort_reason == TRAN_ABORT_DUE_ROLLBACK_ON_ESCALATION)
+	{
+	  ASSERT_ERROR_AND_SET (error_code);
+	  return error_code;
+	}
+    }
+  return NO_ERROR;
+#endif /* !SERVER_MODE */
+}
+
+/*
+ * lock_uncount_entryless_row () - Take back the count of a row that went to the row lock after all
+ *   class_oid(in): class of the row
+ */
+void
+lock_uncount_entryless_row (THREAD_ENTRY * thread_p, const OID * class_oid)
+{
+#if defined (SERVER_MODE)
+  int tran_index = LOG_FIND_THREAD_TRAN_INDEX (thread_p);
+  LK_TRAN_LOCK *tran_lock = &lk_Gl.tran_lock_table[tran_index];
+  lock_group_guard guard (lock_guard_group (tran_index), thread_p, LK_GROUP_NEVER_REFUSED);
+  LK_ENTRYLESS_CLASS *class_count;
+
+  assert (tran_lock->transient.entryless_rows > 0);
+  tran_lock->transient.entryless_rows--;
+  class_count = lock_find_entryless_class (tran_lock, tran_index, class_oid, false);
+  /* as lock_count_entryless_row (): a row the class lock covers was not counted */
+  if (class_count == NULL || IS_WRITE_EXCLUSIVE_LOCK (class_count->class_entry->granted_mode))
+    {
+      return;
+    }
+  class_count->rows--;
+#endif /* SERVER_MODE */
+}
+
+/*
+ * lock_wake_after_entryless_undo () - The undo of a failed statement is done: if the statement wrote rows with no
+ *				       entry, wake our self-lock waiters now
+ *
+ * Note: a writer that met such a row waits on our self-lock, not on a row lock the statement end gives back, so the
+ *	 wake the undo deferred (lock_deferred_wake_mark ()) goes out here.
+ */
+void
+lock_wake_after_entryless_undo (THREAD_ENTRY * thread_p)
+{
+#if defined (SERVER_MODE)
+  int tran_index = LOG_FIND_THREAD_TRAN_INDEX (thread_p);
+  LK_TRAN_LOCK *tran_lock = &lk_Gl.tran_lock_table[tran_index];
+  LOG_TDES *tdes = LOG_FIND_TDES (tran_index);
+
+  if (tran_lock->transient.entryless_rows == 0 || tdes == NULL)
+    {
+      return;
+    }
+  (void) lock_deferred_wake_send (thread_p, tran_index, tdes->mvccinfo.id, tran_lock->deferred_wake.due_epoch ());
+#endif /* SERVER_MODE */
 }
 
 /*

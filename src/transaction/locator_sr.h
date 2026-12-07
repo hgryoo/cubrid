@@ -68,7 +68,9 @@ typedef enum
   LOCATOR_LOCK_AT_SELECT,	/* the select phase locked the object; the force phase must not lock again */
   LOCATOR_LOCK_AT_SELECT_TRANSIENT,	/* the same, and both phases' requests end with the statement */
   LOCATOR_LOCK_AT_FORCE,	/* the force phase locks the object and holds the lock to commit */
-  LOCATOR_LOCK_AT_FORCE_TRANSIENT	/* the force phase locks the object and gives it up at statement end */
+  LOCATOR_LOCK_AT_FORCE_TRANSIENT,	/* the force phase locks the object and gives it up at statement end */
+  LOCATOR_LOCK_AT_FORCE_ENTRYLESS	/* the same for a row another transaction contends; a DELETE writes any other row
+					 * with no lock (locator_delete_force_internal ()) */
 } LOCATOR_LOCK_POLICY;
 
 /* the select phase already holds a row lock, so the force phase reevaluation is not needed */
@@ -77,7 +79,8 @@ typedef enum
 
 /* the request the force phase makes ends with the statement rather than with the transaction */
 #define LOCATOR_LOCK_IS_TRANSIENT(policy) \
-  ((policy) == LOCATOR_LOCK_AT_SELECT_TRANSIENT || (policy) == LOCATOR_LOCK_AT_FORCE_TRANSIENT)
+  ((policy) == LOCATOR_LOCK_AT_SELECT_TRANSIENT || (policy) == LOCATOR_LOCK_AT_FORCE_TRANSIENT \
+   || (policy) == LOCATOR_LOCK_AT_FORCE_ENTRYLESS)
 
 /* what a statement did to a row it locked, which decides whether the row lock may end with the statement */
 typedef enum
@@ -170,6 +173,7 @@ extern int locator_rv_redo_rename (THREAD_ENTRY * thread_p, LOG_RCV * rcv);
 
 extern int locator_lock_object_unless_ours (THREAD_ENTRY * thread_p, HEAP_GET_CONTEXT * context, LOCK lock_mode,
 					    bool transient, bool owner_bypass_ok);
+extern int locator_get_other_deleter (THREAD_ENTRY * thread_p, const OID * oid, OID * class_oid, MVCCID * deleter);
 
 extern SCAN_CODE locator_lock_and_get_object (THREAD_ENTRY * thread_p, const OID * oid, OID * class_oid,
 					      RECDES * recdes, HEAP_SCANCACHE * scan_cache, LOCK lock, int ispeeking,

@@ -617,12 +617,14 @@ struct btree_find_fk_object
   const BTREE_FK_SEEN *seen;	/* the entries the caller saw being written after it marked the key */
   int n_seen;
   LK_STAMP_SEEN deferred_writer;	/* a child's writer to wait for when no committed child turned up */
+  LK_STAMP_SEEN heap_deleter;	/* a child whose key is clean but whose heap a deleter stamped (btree_fk_lock_child ()) */
 #endif				/* SERVER_MODE */
 };
 /* BTREE_FIND_FK_OBJECT static initializer */
 #if defined (SERVER_MODE)
 #define BTREE_FIND_FK_OBJECT_INITIALIZER \
   { OID_INITIALIZER, OID_INITIALIZER, NULL_LOCK, NULL, 0, \
+    { MVCCID_NULL, 0, { OID_INITIALIZER, OID_INITIALIZER, NULL_LOCK } }, \
     { MVCCID_NULL, 0, { OID_INITIALIZER, OID_INITIALIZER, NULL_LOCK } } }
 #else	/* !SERVER_MODE */		   /* SA_MODE */
 #define BTREE_FIND_FK_OBJECT_INITIALIZER \
@@ -1575,7 +1577,13 @@ static int btree_key_find_and_lock_unique_of_non_unique (THREAD_ENTRY * thread_p
 static int btree_key_lock_object (THREAD_ENTRY * thread_p, BTID_INT * btid_int, DB_VALUE * key, PAGE_PTR * leaf_page,
 				  PAGE_PTR * overflow_page, OID * oid, OID * class_oid, LOCK lock_mode,
 				  BTREE_SEARCH_KEY_HELPER * search_key, bool try_cond_lock, bool * restart,
-				  bool * was_page_refixed, bool owner_bypass_ok, bool * passed);
+				  bool * was_page_refixed, bool owner_bypass_ok, bool * passed, bool * deleter_waited);
+#if defined (SERVER_MODE)
+static int btree_wait_out_heap_deleter (THREAD_ENTRY * thread_p, OID * oid, OID * class_oid, LOCK lock_mode,
+					bool * deleter_waited);
+static int btree_fk_lock_child (THREAD_ENTRY * thread_p, BTREE_SCAN * bts, BTREE_FK_EXIST_ARG * fk_arg,
+				BTREE_FIND_FK_OBJECT * find_fk_obj, OID * oid, OID * class_oid, bool * stop);
+#endif /* SERVER_MODE */
 #endif /* SERVER_MODE */
 
 static int btree_record_satisfies_snapshot (THREAD_ENTRY * thread_p, BTID_INT * btid_int, RECDES * record,
@@ -6700,6 +6708,7 @@ btree_find_foreign_key (THREAD_ENTRY * thread_p, BTID * btid, DB_VALUE * key, OI
 	}
       /* no committed child: wait for the writer passed over, then read the key again */
       find_fk_object.deferred_writer.owner = MVCCID_NULL;
+      find_fk_object.heap_deleter.owner = MVCCID_NULL;
       btree_scan_clear_key (&btree_scan);
       if (logtb_is_active_other_mvccid (thread_p, writer.owner))
 	{
@@ -29343,6 +29352,7 @@ btree_key_find_and_lock_unique_of_unique (THREAD_ENTRY * thread_p, BTID_INT * bt
   bool try_cond_lock = false;	/* Try conditional lock. */
   bool was_page_refixed = false;	/* Set to true if conditional lock failed and page had to be re-fixed. */
   bool passed = false;		/* Set to true if the object was passed as ours instead of locked. */
+  bool deleter_waited = false;	/* Set to true if the lock was given back for a deleter: btree_wait_out_heap_deleter () */
 #endif /* SERVER_MODE */
 
   /* Assert expected arguments. */
@@ -29489,14 +29499,20 @@ btree_key_find_and_lock_unique_of_unique (THREAD_ENTRY * thread_p, BTID_INT * bt
 	  try_cond_lock = (satisfies_delete == DELETE_RECORD_CAN_DELETE);
 	  /* Lock object. */
 	  passed = false;
+	  deleter_waited = false;
 	  error_code =
 	    btree_key_lock_object (thread_p, btid_int, key, leaf_page, NULL, &unique_oid, &unique_class_oid,
 				   find_unique_helper->lock_mode, search_key, try_cond_lock, restart,
-				   &was_page_refixed, find_unique_helper->owner_bypass_ok, &passed);
+				   &was_page_refixed, find_unique_helper->owner_bypass_ok, &passed, &deleter_waited);
 	  if (error_code != NO_ERROR)
 	    {
 	      ASSERT_ERROR ();
 	      goto error_or_not_found;
+	    }
+	  if (deleter_waited)
+	    {
+	      assert (*restart);
+	      return NO_ERROR;
 	    }
 	  if (passed)
 	    {
@@ -29843,7 +29859,7 @@ btree_key_find_and_lock_unique_of_non_unique (THREAD_ENTRY * thread_p, BTID_INT 
 	  error_code =
 	    btree_key_lock_object (thread_p, btid_int, key, leaf_page, &overflow_page, &unique_oid, &unique_class_oid,
 				   find_unique_helper->lock_mode, search_key, try_cond_lock, restart,
-				   &was_page_refixed, false, NULL);
+				   &was_page_refixed, false, NULL, NULL);
 	  if (error_code != NO_ERROR)
 	    {
 	      ASSERT_ERROR ();
@@ -29939,6 +29955,38 @@ error_or_not_found:
 
 #if defined (SERVER_MODE)
 /*
+ * btree_wait_out_heap_deleter () - After a lock taken from a clean key, wait out another transaction's delete that
+ *				    the heap shows
+ *   return: error code
+ *   deleter_waited(out): the lock was given back and the deleter waited out; the key must be read again
+ *
+ * Note: a DELETE with no row lock stamps the heap before the keys (locator_delete_force_internal ()), so the lock may
+ *	 be granted in between.  Asked once per lock taken, with no page fixed: while we hold the lock, such a DELETE
+ *	 sees it and takes the row lock instead.
+ */
+static int
+btree_wait_out_heap_deleter (THREAD_ENTRY * thread_p, OID * oid, OID * class_oid, LOCK lock_mode, bool * deleter_waited)
+{
+  /* read before the header: see lock_get_tran_wake_generation () */
+  LK_STAMP_SEEN seen = { MVCCID_NULL, lock_get_tran_wake_generation (), {*oid, *class_oid, lock_mode} };
+  int error_code;
+
+  *deleter_waited = false;
+  error_code = locator_get_other_deleter (thread_p, oid, class_oid, &seen.owner);
+  if (error_code == NO_ERROR && seen.owner == MVCCID_NULL)
+    {
+      return NO_ERROR;
+    }
+  lock_unlock_object_donot_move_to_non2pl (thread_p, oid, class_oid, lock_mode);
+  if (error_code != NO_ERROR)
+    {
+      return error_code;
+    }
+  *deleter_waited = true;
+  return logtb_wait_for_tran_end (thread_p, &seen);
+}
+
+/*
  * btree_key_lock_object () - Lock object when its leaf page is held.
  *
  * return		  : Error code.
@@ -29964,10 +30012,10 @@ static int
 btree_key_lock_object (THREAD_ENTRY * thread_p, BTID_INT * btid_int, DB_VALUE * key, PAGE_PTR * leaf_page,
 		       PAGE_PTR * overflow_page, OID * oid, OID * class_oid, LOCK lock_mode,
 		       BTREE_SEARCH_KEY_HELPER * search_key, bool try_cond_lock, bool * restart,
-		       bool * was_page_refixed, bool owner_bypass_ok, bool * passed)
+		       bool * was_page_refixed, bool owner_bypass_ok, bool * passed, bool * deleter_waited)
 {
   VPID leaf_vpid;		/* VPID of leaf page. */
-  int lock_result;		/* Result of tried locks. */
+  int lock_result = LK_NOTGRANTED;	/* Result of tried locks. */
   int error_code = NO_ERROR;	/* Error code. */
   PGBUF_LATCH_MODE latch_mode;	/* Leaf page latch mode. */
   LOG_LSA page_lsa;		/* Leaf page LSA before is unfixed. */
@@ -29986,7 +30034,7 @@ btree_key_lock_object (THREAD_ENTRY * thread_p, BTID_INT * btid_int, DB_VALUE * 
     {
       /* Try conditional lock. */
       lock_result = lock_object (thread_p, oid, class_oid, lock_mode, LK_COND_LOCK);
-      if (lock_result == LK_GRANTED)
+      if (lock_result == LK_GRANTED && deleter_waited == NULL)
 	{
 	  /* Successful locking. */
 	  return NO_ERROR;
@@ -30017,28 +30065,40 @@ btree_key_lock_object (THREAD_ENTRY * thread_p, BTID_INT * btid_int, DB_VALUE * 
       *was_page_refixed = true;
     }
 
-  /* Lock object. */
-  PERF_UTIME_TRACKER_START (thread_p, &lock_time_track);
-  if (owner_bypass_ok)
+  /* Lock object, unless the conditional request was granted. */
+  if (lock_result != LK_GRANTED)
     {
-      HEAP_GET_CONTEXT context;
+      PERF_UTIME_TRACKER_START (thread_p, &lock_time_track);
+      if (owner_bypass_ok)
+	{
+	  HEAP_GET_CONTEXT context;
 
-      heap_init_get_context (thread_p, &context, oid, class_oid, NULL, NULL, PEEK, NULL_CHN,
-			     HEAP_RECDES_DONT_CONSUME_RAW_BYTES);
-      lock_result = locator_lock_object_unless_ours (thread_p, &context, lock_mode, false, true);
-      *passed = (lock_result == LK_NOTGRANTED_HELD_BY_WRITERS);
-    }
-  else
-    {
-      lock_result = lock_object (thread_p, oid, class_oid, lock_mode, LK_UNCOND_LOCK);
-    }
-  btree_perf_unique_lock_time (thread_p, &lock_time_track, lock_mode);
-  if (lock_result != LK_GRANTED && lock_result != LK_NOTGRANTED_HELD_BY_WRITERS)
-    {
-      ASSERT_ERROR_AND_SET (error_code);
-      return error_code;
+	  heap_init_get_context (thread_p, &context, oid, class_oid, NULL, NULL, PEEK, NULL_CHN,
+				 HEAP_RECDES_DONT_CONSUME_RAW_BYTES);
+	  lock_result = locator_lock_object_unless_ours (thread_p, &context, lock_mode, false, true);
+	  *passed = (lock_result == LK_NOTGRANTED_HELD_BY_WRITERS);
+	}
+      else
+	{
+	  lock_result = lock_object (thread_p, oid, class_oid, lock_mode, LK_UNCOND_LOCK);
+	}
+      btree_perf_unique_lock_time (thread_p, &lock_time_track, lock_mode);
+      if (lock_result != LK_GRANTED && lock_result != LK_NOTGRANTED_HELD_BY_WRITERS)
+	{
+	  ASSERT_ERROR_AND_SET (error_code);
+	  return error_code;
+	}
     }
   /* Lock granted, or passed as the object's owner. */
+  if (deleter_waited != NULL && lock_result == LK_GRANTED)
+    {
+      error_code = btree_wait_out_heap_deleter (thread_p, oid, class_oid, lock_mode, deleter_waited);
+      if (error_code != NO_ERROR || *deleter_waited)
+	{
+	  *restart = (error_code == NO_ERROR);
+	  return error_code;
+	}
+    }
 
   /* Try to re-fix page. */
   error_code = pgbuf_fix_if_not_deallocated (thread_p, &leaf_vpid, latch_mode, PGBUF_UNCONDITIONAL_LATCH, leaf_page);
@@ -32547,6 +32607,39 @@ btree_fk_release_pages_and_locks (THREAD_ENTRY * thread_p, BTREE_SCAN * bts, BTR
 }
 #endif /* SERVER_MODE */
 
+#if defined (SERVER_MODE)
+/*
+ * btree_fk_lock_child () - Keep a lock on a child taken from a clean key, unless the heap shows a deleter
+ *   return: error code; the scan reads the current key again (*stop)
+ *
+ * Note: see btree_wait_out_heap_deleter ().  A child being deleted is passed over as one whose key shows it, and
+ *	 btree_find_foreign_key () waits for its deleter if no committed child turns up.
+ */
+static int
+btree_fk_lock_child (THREAD_ENTRY * thread_p, BTREE_SCAN * bts, BTREE_FK_EXIST_ARG * fk_arg,
+		     BTREE_FIND_FK_OBJECT * find_fk_obj, OID * oid, OID * class_oid, bool * stop)
+{
+  /* read before the header: see lock_get_tran_wake_generation () */
+  LK_STAMP_SEEN seen = { MVCCID_NULL, lock_get_tran_wake_generation (), {*oid, *class_oid, find_fk_obj->lock_mode} };
+  int error_code;
+
+  assert (OID_ISNULL (&find_fk_obj->locked_object));
+  btree_fk_release_pages_and_locks (thread_p, bts, fk_arg, find_fk_obj, class_oid);
+  error_code = locator_get_other_deleter (thread_p, oid, class_oid, &seen.owner);
+  if (error_code == NO_ERROR && seen.owner == MVCCID_NULL)
+    {
+      COPY_OID (&find_fk_obj->locked_object, oid);
+    }
+  else
+    {
+      lock_unlock_object_donot_move_to_non2pl (thread_p, oid, class_oid, find_fk_obj->lock_mode);
+      find_fk_obj->heap_deleter = seen;
+    }
+  *stop = true;
+  return error_code;
+}
+#endif /* SERVER_MODE */
+
 /*
  * btree_fk_object_does_exist () - Check whether current object exists (it must not be deleted and successfully locked).
  *
@@ -32630,6 +32723,15 @@ btree_fk_object_does_exist (THREAD_ENTRY * thread_p, BTID_INT * btid_int, RECDES
 
     case DELETE_RECORD_CAN_DELETE:
 #if defined (SERVER_MODE)
+      if (find_fk_obj->heap_deleter.owner != MVCCID_NULL && OID_EQ (oid, &find_fk_obj->heap_deleter.target.oid))
+	{
+	  /* as DELETE_RECORD_DELETE_IN_PROGRESS, which the key does not show yet */
+	  if (find_fk_obj->deferred_writer.owner == MVCCID_NULL)
+	    {
+	      find_fk_obj->deferred_writer = find_fk_obj->heap_deleter;
+	    }
+	  return NO_ERROR;
+	}
       /* Try conditional lock */
       /* Make sure there is no other object already locked. */
       if (!OID_ISNULL (&find_fk_obj->locked_object))
@@ -32652,6 +32754,10 @@ btree_fk_object_does_exist (THREAD_ENTRY * thread_p, BTID_INT * btid_int, RECDES
 	{
 	  /* Get conditional lock. */
 	  lock_result = lock_object (thread_p, oid, class_oid, find_fk_obj->lock_mode, LK_COND_LOCK);
+	  if (lock_result == LK_GRANTED)
+	    {
+	      return btree_fk_lock_child (thread_p, bts, fk_arg, find_fk_obj, oid, class_oid, stop);
+	    }
 	}
 #else	/* !SERVER_MODE */		   /* SA_MODE */
       lock_result = LK_GRANTED;

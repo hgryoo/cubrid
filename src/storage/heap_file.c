@@ -1082,6 +1082,8 @@ static int heap_get_record_location (THREAD_ENTRY * thread_p, HEAP_OPERATION_CON
 static int heap_delete_bigone (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context, bool is_mvcc_op);
 static int heap_delete_relocation (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context, bool is_mvcc_op);
 static int heap_delete_home (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context, bool is_mvcc_op);
+static void heap_entryless_fall_back (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context);
+static bool heap_entryless_delete_is_safe (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context, INT16 built_type);
 static int heap_delete_physical (THREAD_ENTRY * thread_p, HFID * hfid_p, PAGE_PTR page_p, OID * oid_p);
 static void heap_log_delete_physical (THREAD_ENTRY * thread_p, PAGE_PTR page_p, VFID * vfid_p, OID * oid_p,
 				      RECDES * recdes_p, bool mark_reusable, LOG_LSA * undo_lsa);
@@ -27777,6 +27779,11 @@ heap_clear_operation_context (HEAP_OPERATION_CONTEXT * context, HFID * hfid_p)
   context->time_track = NULL;
 
   context->do_supplemental_log = false;
+
+  context->entryless = false;
+  context->entryless_ours = false;
+  context->entryless_expected = NULL;
+  context->entryless_fallback = false;
 }
 
 /*
@@ -29809,6 +29816,49 @@ heap_delete_relocation (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * contex
 }
 
 /*
+ * heap_entryless_fall_back () - Give up a delete with no row lock before anything is written
+ */
+static void
+heap_entryless_fall_back (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context)
+{
+  context->entryless_fallback = true;
+  perfmon_inc_stat (thread_p, PSTAT_LK_NUM_ENTRYLESS_FALLBACKS);
+}
+
+/*
+ * heap_entryless_delete_is_safe () - May a delete with no row lock write the home record, under its page latch?
+ *   return: true when it may; otherwise it falls back (heap_entryless_fall_back ())
+ *   built_type(in): the record type the delete would leave in the home slot
+ *
+ * Note: the record read without the lock must be the one written, byte for byte, so a version written and committed
+ *	 since cannot be deleted unseen.  A locker of the row asks the lock table before it reads the record, so a holder
+ *	 not found here reads the stamp once the latch is let go.
+ */
+static bool
+heap_entryless_delete_is_safe (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context, INT16 built_type)
+{
+  const RECDES *expected = context->entryless_expected;
+
+  if (built_type != REC_HOME)
+    {
+      heap_entryless_fall_back (thread_p, context);
+      return false;
+    }
+  if (context->home_recdes.length != expected->length
+      || memcmp (context->home_recdes.data, expected->data, expected->length) != 0)
+    {
+      heap_entryless_fall_back (thread_p, context);
+      return false;
+    }
+  if (lock_row_has_other_entry (thread_p, &context->oid, &context->class_oid, context->entryless_ours))
+    {
+      heap_entryless_fall_back (thread_p, context);
+      return false;
+    }
+  return true;
+}
+
+/*
  * heap_delete_home () - delete a REC_HOME (or REC_ASSIGN_ADDRESS) record
  *   thread_p(in): thread entry
  *   context(in): operation context
@@ -29980,6 +30030,11 @@ heap_delete_home (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context, boo
       else
 	{
 	  built_recdes.type = REC_HOME;
+	}
+
+      if (context->entryless && !heap_entryless_delete_is_safe (thread_p, context, built_recdes.type))
+	{
+	  return NO_ERROR;
 	}
 
       HEAP_PERF_TRACK_EXECUTE (thread_p, context);
@@ -31659,6 +31714,12 @@ heap_delete_logical (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context)
 
   HEAP_PERF_TRACK_PREPARE (thread_p, context);
 
+  if (context->entryless && context->record_type != REC_HOME)
+    {
+      heap_entryless_fall_back (thread_p, context);
+      goto error;
+    }
+
   if (check_supplemental_log (thread_p, &context->class_oid) == true)
     {
       LOG_TDES *tdes = LOG_FIND_CURRENT_TDES (thread_p);
@@ -31705,6 +31766,10 @@ heap_delete_logical (THREAD_ENTRY * thread_p, HEAP_OPERATION_CONTEXT * context)
   if (rc != NO_ERROR)
     {
       ASSERT_ERROR ();
+      goto error;
+    }
+  if (context->entryless_fallback)
+    {
       goto error;
     }
 
