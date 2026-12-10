@@ -840,7 +840,9 @@ static void sysprm_update_flag_allocated (SYSPRM_PARAM * prm);
 #endif
 static void sysprm_update_session_prm_flag_allocated (SESSION_PARAM * prm);
 static int sysprm_copy_session_param (SESSION_PARAM * dst, const SESSION_PARAM * src);
-static int sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from);
+static int sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from,
+					   const bool * filled);
+static PARAM_ID sysprm_next_session_param (int prm_id);
 
 static void sysprm_clear_sysprm_value (SYSPRM_VALUE * value, SYSPRM_DATATYPE datatype);
 static char *sysprm_pack_sysprm_value (char *ptr, SYSPRM_VALUE value, SYSPRM_DATATYPE datatype);
@@ -848,7 +850,7 @@ static int sysprm_packed_sysprm_value_length (SYSPRM_VALUE value, SYSPRM_DATATYP
 static char *sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE datatype);
 static char *sysprm_pack_named_value (char *ptr, PARAM_ID prm_id, SYSPRM_VALUE value);
 static int sysprm_packed_named_value_length (PARAM_ID prm_id, SYSPRM_VALUE value, int offset);
-static PARAM_ID sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value);
+static PARAM_ID sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value, PARAM_ID expected);
 
 static bool prm_set_default_internal (SYSPRM_PARAM * prm);
 static int sysprm_set_value_internal (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool duplicate);
@@ -1108,7 +1110,7 @@ sysprm_load_session_parameters ()
   cached_session_parameters = sysprm_alloc_session_parameters ();
   if (cached_session_parameters != NULL)
     {
-      (void) sysprm_fill_session_parameters (cached_session_parameters, NULL);
+      (void) sysprm_fill_session_parameters (cached_session_parameters, NULL, NULL);
     }
 }
 #endif /* CS_MODE */
@@ -6467,17 +6469,19 @@ sysprm_copy_session_param (SESSION_PARAM * dst, const SESSION_PARAM * src)
  *				       when fill_from is NULL
  *
  * return : NO_ERROR or ER_OUT_OF_VIRTUAL_MEMORY
- * session_params (in/out) : array of NUM_SESSION_PRM session parameters that holds no memory
+ * session_params (in/out) : array of NUM_SESSION_PRM session parameters; the ones it sets hold no memory
  * fill_from (in)	   : array of NUM_SESSION_PRM session parameters, or NULL
+ * filled (in)		   : by session index, the parameters already set and left alone; NULL sets them all
  */
 static int
-sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from)
+sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from, const bool * filled)
 {
   if (fill_from != NULL)
     {
       for (int i = 0; i < NUM_SESSION_PRM; i++)
 	{
-	  if (sysprm_copy_session_param (&session_params[i], &fill_from[i]) != NO_ERROR)
+	  if ((filled == NULL || !filled[i])
+	      && sysprm_copy_session_param (&session_params[i], &fill_from[i]) != NO_ERROR)
 	    {
 	      return ER_OUT_OF_VIRTUAL_MEMORY;
 	    }
@@ -6487,7 +6491,7 @@ sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PA
 
   for (int i = 0; i < MAX_SYSTEM_PARAMS; i++)
     {
-      if (prm_Def_session_idx[i] < 0)
+      if (prm_Def_session_idx[i] < 0 || (filled != NULL && filled[prm_Def_session_idx[i]]))
 	{
 	  continue;
 	}
@@ -6849,14 +6853,31 @@ sysprm_packed_named_value_length (PARAM_ID prm_id, SYSPRM_VALUE value, int offse
 }
 
 /*
+ * sysprm_next_session_param () - the first session parameter after prm_id, or PRM_ID_COUNT
+ */
+static PARAM_ID
+sysprm_next_session_param (int prm_id)
+{
+  for (int i = prm_id + 1; i < MAX_SYSTEM_PARAMS; i++)
+    {
+      if (prm_Def_session_idx[i] >= 0)
+	{
+	  return (PARAM_ID) i;
+	}
+    }
+  return PRM_ID_COUNT;
+}
+
+/*
  * sysprm_unpack_named_value () - unpacks a value packed by sysprm_pack_named_value ().
  *
  * return	: parameter of the value, or PRM_ID_COUNT when the value is skipped or cannot be unpacked.
  * ptr (in/out) : position of the packed value; the position after it, or NULL when it cannot be unpacked.
  * value (out)	: value, which holds no memory when PRM_ID_COUNT is returned.
+ * expected (in): the parameter the value most likely belongs to, tried before the search; PRM_ID_COUNT for none
  */
 static PARAM_ID
-sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value)
+sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value, PARAM_ID expected)
 {
   char *name = NULL;
   int datatype;
@@ -6870,7 +6891,14 @@ sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value)
       return PRM_ID_COUNT;
     }
 
-  prm_id = sysprm_find_id (name);
+  if (expected != PRM_ID_COUNT && name != NULL && sysprm_compare_names (prm_get_name (expected), name) == 0)
+    {
+      prm_id = expected;
+    }
+  else
+    {
+      prm_id = sysprm_find_id (name);
+    }
   if (prm_id == PRM_ID_COUNT || GET_PRM (prm_id)->datatype != datatype)
     {
       /* a name or datatype this side does not have */
@@ -6955,6 +6983,10 @@ sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from, SE
 {
   SESSION_PARAM *prm, *session_params = NULL;
   int prm_index, count;
+  /* the peer sends its session parameters in id order, which is name order: each one is most likely the next of
+   * this side's after the last one found, which spares the search */
+  PARAM_ID expected = sysprm_next_session_param (-1);
+  bool received[DIM (prm_Def)] = { false };
 
   assert (session_parameters_ptr != NULL);
   *session_parameters_ptr = NULL;
@@ -6972,10 +7004,6 @@ sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from, SE
       er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, sizeof (SESSION_PARAM));
       goto error;
     }
-  if (sysprm_fill_session_parameters (session_params, fill_from) != NO_ERROR)
-    {
-      goto error;
-    }
 
   ptr = or_unpack_int (ptr, &count);
   for (prm_index = 0; prm_index < count; prm_index++)
@@ -6985,7 +7013,7 @@ sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from, SE
       PARAM_ID prm_id;
 
       ptr = or_unpack_int (ptr, &flag);
-      prm_id = sysprm_unpack_named_value (&ptr, &value);
+      prm_id = sysprm_unpack_named_value (&ptr, &value, expected);
       if (ptr == NULL)
 	{
 	  goto error;
@@ -7002,10 +7030,23 @@ sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from, SE
 	}
 
       prm = &session_params[prm_Def_session_idx[prm_id]];
-      sysprm_clear_sysprm_value (&prm->value, (SYSPRM_DATATYPE) prm->datatype);
+      if (received[prm_Def_session_idx[prm_id]])
+	{
+	  sysprm_clear_sysprm_value (&prm->value, (SYSPRM_DATATYPE) prm->datatype);
+	}
+      received[prm_Def_session_idx[prm_id]] = true;
+      prm->prm_id = prm_id;
+      prm->datatype = GET_PRM (prm_id)->datatype;
       prm->flag = (unsigned int) flag;
       prm->value = value;
       sysprm_update_session_prm_flag_allocated (prm);
+      expected = sysprm_next_session_param (prm_id);
+    }
+
+  /* a session parameter the peer does not send takes the value of fill_from, or of prm_Def */
+  if (sysprm_fill_session_parameters (session_params, fill_from, received) != NO_ERROR)
+    {
+      goto error;
     }
 
   *session_parameters_ptr = session_params;
@@ -7113,7 +7154,7 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
 	  goto error;
 	}
 
-      assign_val->prm_id = sysprm_unpack_named_value (&ptr, &assign_val->value);
+      assign_val->prm_id = sysprm_unpack_named_value (&ptr, &assign_val->value, PRM_ID_COUNT);
       if (ptr == NULL)
 	{
 	  free_and_init (assign_val);
