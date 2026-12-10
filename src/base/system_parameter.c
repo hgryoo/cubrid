@@ -619,89 +619,28 @@ static const KEYVAL regexp_engine_words[] = {
 };
 /* *INDENT-ON* */
 
-static const char *compat_mode_values_PRM_ANSI_QUOTES[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_ANSI_QUOTES)
+/* *INDENT-OFF* */
+/* the value compat_mode gives a parameter in each mode; NULL sets its default */
+static const struct
+{
+  PARAM_ID id;
+  const char *value[COMPAT_ORACLE + 1];
+} prm_Compat_mode_values[] = {
+  /*                                         COMPAT_CUBRID, COMPAT_MYSQL, COMPAT_ORACLE */
+  {PRM_ID_ANSI_QUOTES,                      {NULL,          "no",         NULL}},
+  {PRM_ID_ORACLE_STYLE_EMPTY_STRING,        {NULL,          NULL,         "yes"}},
+  {PRM_ID_ORACLE_STYLE_OUTERJOIN,           {NULL,          NULL,         "yes"}},
+  {PRM_ID_PIPES_AS_CONCAT,                  {NULL,          "no",         NULL}},
+  /* Oracle's trigger correlation names are not yet supported. */
+  {PRM_ID_MYSQL_TRIGGER_CORRELATION_NAMES,  {NULL,          "yes",        NULL}},
+  {PRM_ID_REQUIRE_LIKE_ESCAPE_CHARACTER,    {NULL,          "yes",        NULL}},
+  {PRM_ID_NO_BACKSLASH_ESCAPES,             {NULL,          "no",         NULL}},
+  /* COMPAT_ORACLE: leave it in cubrid mode for now */
+  {PRM_ID_ADD_COLUMN_UPDATE_HARD_DEFAULT,   {NULL,          "yes",        NULL}},
+  {PRM_ID_RETURN_NULL_ON_FUNCTION_ERRORS,   {NULL,          "yes",        NULL}},
+  {PRM_ID_PLUS_AS_CONCAT,                   {"yes",         "no",         NULL}},
 };
-
-static const char *compat_mode_values_PRM_ORACLE_STYLE_EMPTY_STRING[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  NULL,				/* COMPAT_MYSQL */
-  "yes",			/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_ORACLE_STYLE_EMPTY_STRING)
-};
-
-static const char *compat_mode_values_PRM_ORACLE_STYLE_OUTERJOIN[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  NULL,				/* COMPAT_MYSQL */
-  "yes",			/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_ORACLE_STYLE_OUTERJOIN)
-};
-
-static const char *compat_mode_values_PRM_PIPES_AS_CONCAT[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_PIPES_AS_CONCAT)
-};
-
-/* Oracle's trigger correlation names are not yet supported. */
-static const char *compat_mode_values_PRM_MYSQL_TRIGGER_CORRELATION_NAMES[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_MYSQL_TRIGGER_CORRELATION_NAMES)
-};
-
-static const char *compat_mode_values_PRM_REQUIRE_LIKE_ESCAPE_CHARACTER[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_REQUIRE_LIKE_ESCAPE_CHARACTER)
-};
-
-static const char *compat_mode_values_PRM_NO_BACKSLASH_ESCAPES[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_NO_BACKSLASH_ESCAPES)
-};
-
-static const char *compat_mode_values_PRM_ADD_COLUMN_UPDATE_HARD_DEFAULT[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE: leave it in cubrid mode for now */
-  PRM_NAME (PRM_ID_ADD_COLUMN_UPDATE_HARD_DEFAULT)
-};
-
-static const char *compat_mode_values_PRM_RETURN_NULL_ON_FUNCTION_ERRORS[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_RETURN_NULL_ON_FUNCTION_ERRORS)
-};
-
-static const char *compat_mode_values_PRM_PLUS_AS_CONCAT[COMPAT_ORACLE + 2] = {
-  "yes",			/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME (PRM_ID_PLUS_AS_CONCAT)
-};
-
-static const char **compat_mode_values[] = {
-  compat_mode_values_PRM_ANSI_QUOTES,
-  compat_mode_values_PRM_ORACLE_STYLE_EMPTY_STRING,
-  compat_mode_values_PRM_ORACLE_STYLE_OUTERJOIN,
-  compat_mode_values_PRM_PIPES_AS_CONCAT,
-  compat_mode_values_PRM_MYSQL_TRIGGER_CORRELATION_NAMES,
-  compat_mode_values_PRM_REQUIRE_LIKE_ESCAPE_CHARACTER,
-  compat_mode_values_PRM_NO_BACKSLASH_ESCAPES,
-  compat_mode_values_PRM_ADD_COLUMN_UPDATE_HARD_DEFAULT,
-  compat_mode_values_PRM_RETURN_NULL_ON_FUNCTION_ERRORS,
-  compat_mode_values_PRM_PLUS_AS_CONCAT
-};
+/* *INDENT-ON* */
 
 static const int call_stack_dump_error_codes[] = {
   ER_GENERIC_ERROR,
@@ -793,8 +732,7 @@ static SYSPRM_PARAM *prm_find (const char *pname, const char *section);
 static const KEYVAL *prm_keyword (int val, const char *name, const KEYVAL * tbl, int dim);
 static void prm_tune_parameters (void);
 static int prm_compound_has_changed (SYSPRM_PARAM * prm, bool set_flag);
-static void prm_set_compound (SYSPRM_PARAM * param, const char **compound_param_values[], const int values_count,
-			      bool set_flag);
+static void prm_set_compat_mode_values (const SYSPRM_PARAM * compat_mode_prm, bool set_flag);
 static int prm_get_next_param_value (char **data, char **prm, char **value);
 static int sysprm_compare_values (SYSPRM_PARAM * prm);
 static void sysprm_set_sysprm_value_from_parameter (SYSPRM_VALUE * prm_value, SYSPRM_PARAM * prm);
@@ -4901,7 +4839,7 @@ prm_compound_has_changed (SYSPRM_PARAM * prm, bool set_flag)
 
   if (prm->id == PRM_ID_COMPAT_MODE)
     {
-      prm_set_compound (prm, compat_mode_values, DIM (compat_mode_values), set_flag);
+      prm_set_compat_mode_values (prm, set_flag);
     }
   else
     {
@@ -5737,47 +5675,31 @@ prm_get_commit_on_shutdown (void)
 }
 
 /*
- * prm_set_compound - Sets the values of various system parameters based on
- *                    the value of a "compound" parameter.
- *   return: none
- *   param(in): the compound parameter whose value has changed
- *   compound_param_values(in): an array of arrays that indicate the name of
- *                              the parameter to change and its new value.
- *                              NULL indicates resetting the parameter to its
- *                              default. The name of the parameter is the last
- *                              element of the array, 1 past the upper limit
- *                              of the compound parameter.
- *   values_count(in): the number of elements in the compound_param_values
- *                     array
+ * prm_set_compat_mode_values - set the parameters prm_Compat_mode_values lists to the values of the mode compat_mode
+ *				has now
  */
+/* *INDENT-OFF* */
 static void
-prm_set_compound (SYSPRM_PARAM * param, const char **compound_param_values[], const int values_count, bool set_flag)
+prm_set_compat_mode_values (const SYSPRM_PARAM * compat_mode_prm, bool set_flag)
 {
-  int i = 0;
-  const int param_value = PRM_GET_INT (param->value);
-  const int param_upper_limit = PRM_GET_INT (param->upper_limit);
+  const int mode = PRM_GET_INT (compat_mode_prm->value);
 
-  assert (PRM_IS_INTEGER (param) || PRM_IS_KEYWORD (param));
-  assert (0 == PRM_GET_INT (param->lower_limit));
-  assert (param_value <= param_upper_limit);
+  assert (compat_mode_prm->id == PRM_ID_COMPAT_MODE);
+  assert (0 <= mode && mode <= COMPAT_ORACLE);
 
-  for (i = 0; i < values_count; ++i)
+  for (const auto &compat : prm_Compat_mode_values)
     {
-      const char *compound_param_name = compound_param_values[i][param_upper_limit + 1];
-      const char *compound_param_value = compound_param_values[i][param_value];
-
-      assert (compound_param_name != NULL);
-
-      if (compound_param_value == NULL)
+      if (compat.value[mode] == NULL)
 	{
-	  prm_set_default (prm_find (compound_param_name, NULL));
+	  prm_set_default (GET_PRM (compat.id));
 	}
       else
 	{
-	  prm_set (prm_find (compound_param_name, NULL), compound_param_value, set_flag);
+	  prm_set (GET_PRM (compat.id), compat.value[mode], set_flag);
 	}
     }
 }
+/* *INDENT-ON* */
 
 /*
  * prm_get_next_param_value - get next param=value token from a string
