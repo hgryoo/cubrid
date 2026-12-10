@@ -382,7 +382,9 @@ extern "C"
 
   extern char *sysprm_pack_session_parameters (char *ptr, SESSION_PARAM * session_parameters);
   extern int sysprm_packed_session_parameters_length (SESSION_PARAM * session_parameters, int offset);
-  extern char *sysprm_unpack_session_parameters (char *ptr, SESSION_PARAM ** session_parameters_ptr);
+  /* fill_from: the values of the session parameters the peer does not send; NULL takes them from prm_Def */
+  extern char *sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from,
+						 SESSION_PARAM ** session_parameters_ptr);
   extern char *sysprm_pack_assign_values (char *ptr, const SYSPRM_ASSIGN_VALUE * assign_values);
   extern int sysprm_packed_assign_values_length (const SYSPRM_ASSIGN_VALUE * assign_values, int offset);
   extern char *sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr);

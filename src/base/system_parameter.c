@@ -796,7 +796,8 @@ static void sysprm_update_flag_different (SYSPRM_PARAM * prm);
 static void sysprm_update_flag_allocated (SYSPRM_PARAM * prm);
 #endif
 static void sysprm_update_session_prm_flag_allocated (SESSION_PARAM * prm);
-static void sysprm_fill_session_parameters (SESSION_PARAM * session_params);
+static int sysprm_copy_session_param (SESSION_PARAM * dst, const SESSION_PARAM * src);
+static int sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from);
 
 static void sysprm_clear_sysprm_value (SYSPRM_VALUE * value, SYSPRM_DATATYPE datatype);
 static char *sysprm_pack_sysprm_value (char *ptr, SYSPRM_VALUE value, SYSPRM_DATATYPE datatype);
@@ -1061,7 +1062,7 @@ sysprm_load_session_parameters ()
   cached_session_parameters = sysprm_alloc_session_parameters ();
   if (cached_session_parameters != NULL)
     {
-      sysprm_fill_session_parameters (cached_session_parameters);
+      (void) sysprm_fill_session_parameters (cached_session_parameters, NULL);
     }
 }
 #endif /* CS_MODE */
@@ -6387,11 +6388,70 @@ sysprm_alloc_session_parameters (void)
 }
 
 /*
- * sysprm_fill_session_parameters () - set each session parameter of the array to the value it has in prm_Def
+ * sysprm_copy_session_param () - copy a session parameter, with its own copy of a string or an integer list
+ *
+ * return    : NO_ERROR, or ER_OUT_OF_VIRTUAL_MEMORY with dst holding no memory
+ * dst (out) : session parameter that holds no memory
+ * src (in)  : session parameter to copy
  */
-static void
-sysprm_fill_session_parameters (SESSION_PARAM * session_params)
+static int
+sysprm_copy_session_param (SESSION_PARAM * dst, const SESSION_PARAM * src)
 {
+  dst->prm_id = src->prm_id;
+  dst->flag = src->flag;
+  dst->datatype = src->datatype;
+  dst->value = src->value;
+  PRM_CLEAR_BIT (PRM_ALLOCATED, dst->flag);
+
+  if (dst->datatype == PRM_STRING && src->value.str != NULL)
+    {
+      dst->value.str = strdup (src->value.str);
+      if (dst->value.str == NULL)
+	{
+	  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, strlen (src->value.str) + 1);
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
+	}
+    }
+  else if (dst->datatype == PRM_INTEGER_LIST && src->value.integer_list != NULL)
+    {
+      size_t size = (src->value.integer_list[0] + 1) * sizeof (int);
+
+      dst->value.integer_list = (int *) malloc (size);
+      if (dst->value.integer_list == NULL)
+	{
+	  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, size);
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
+	}
+      memcpy (dst->value.integer_list, src->value.integer_list, size);
+    }
+  sysprm_update_session_prm_flag_allocated (dst);
+
+  return NO_ERROR;
+}
+
+/*
+ * sysprm_fill_session_parameters () - set each session parameter of the array to its value in fill_from, or in prm_Def
+ *				       when fill_from is NULL
+ *
+ * return : NO_ERROR or ER_OUT_OF_VIRTUAL_MEMORY
+ * session_params (in/out) : array of NUM_SESSION_PRM session parameters that holds no memory
+ * fill_from (in)	   : array of NUM_SESSION_PRM session parameters, or NULL
+ */
+static int
+sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from)
+{
+  if (fill_from != NULL)
+    {
+      for (int i = 0; i < NUM_SESSION_PRM; i++)
+	{
+	  if (sysprm_copy_session_param (&session_params[i], &fill_from[i]) != NO_ERROR)
+	    {
+	      return ER_OUT_OF_VIRTUAL_MEMORY;
+	    }
+	}
+      return NO_ERROR;
+    }
+
   for (int i = 0; i < MAX_SYSTEM_PARAMS; i++)
     {
       if (prm_Def_session_idx[i] < 0)
@@ -6407,6 +6467,7 @@ sysprm_fill_session_parameters (SESSION_PARAM * session_params)
       sysprm_set_sysprm_value_from_parameter (&sprm->value, GET_PRM (i));
       sysprm_update_session_prm_flag_allocated (sprm);
     }
+  return NO_ERROR;
 }
 
 /*
@@ -6465,51 +6526,11 @@ sysprm_set_sub_client_session_parameters (const SESSION_PARAM * session_params)
 
   for (i = 0; i < NUM_SESSION_PRM; i++)
     {
-      params[i].prm_id = session_params[i].prm_id;
-      params[i].flag = session_params[i].flag;
-      params[i].datatype = session_params[i].datatype;
-      PRM_CLEAR_BIT (PRM_ALLOCATED, params[i].flag);
-
-      /* duplicate the values that need memory allocation */
-      if (params[i].datatype == PRM_STRING)
+      if (sysprm_copy_session_param (&params[i], &session_params[i]) != NO_ERROR)
 	{
-	  if (session_params[i].value.str != NULL)
-	    {
-	      char *str = strdup (session_params[i].value.str);
-
-	      if (str == NULL)
-		{
-		  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1,
-			  strlen (session_params[i].value.str) + 1);
-		  sysprm_free_session_parameters (&params);
-		  return ER_OUT_OF_VIRTUAL_MEMORY;
-		}
-	      params[i].value.str = str;
-	    }
+	  sysprm_free_session_parameters (&params);
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
 	}
-      else if (params[i].datatype == PRM_INTEGER_LIST)
-	{
-	  if (session_params[i].value.integer_list != NULL)
-	    {
-	      size_t size = (session_params[i].value.integer_list[0] + 1) * sizeof (int);
-	      int *list = (int *) malloc (size);
-
-	      if (list == NULL)
-		{
-		  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, size);
-		  sysprm_free_session_parameters (&params);
-		  return ER_OUT_OF_VIRTUAL_MEMORY;
-		}
-	      memcpy (list, session_params[i].value.integer_list, size);
-	      params[i].value.integer_list = list;
-	    }
-	}
-      else
-	{
-	  /* no memory allocation */
-	  params[i].value = session_params[i].value;
-	}
-      sysprm_update_session_prm_flag_allocated (&params[i]);
     }
 
   sysprm_free_sub_client_session_parameters ();
@@ -6824,11 +6845,13 @@ sysprm_packed_session_parameters_length (SESSION_PARAM * session_parameters, int
  *
  * return			: new pointer position after unpacking
  * ptr (in)			: pointer to position where unpacking starts
+ * fill_from (in)		: the values of the session parameters the peer does not send, or NULL to take them
+ *				  from prm_Def
  * session_parameters_ptr (out) : pointer to the unpacked list of session
  *				  parameters
  */
 char *
-sysprm_unpack_session_parameters (char *ptr, SESSION_PARAM ** session_parameters_ptr)
+sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from, SESSION_PARAM ** session_parameters_ptr)
 {
   SESSION_PARAM *prm, *session_params = NULL;
   int prm_index, count;
@@ -6849,8 +6872,10 @@ sysprm_unpack_session_parameters (char *ptr, SESSION_PARAM ** session_parameters
       er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, sizeof (SESSION_PARAM));
       goto error;
     }
-  /* a session parameter the peer does not send keeps the value it has here */
-  sysprm_fill_session_parameters (session_params);
+  if (sysprm_fill_session_parameters (session_params, fill_from) != NO_ERROR)
+    {
+      goto error;
+    }
 
   ptr = or_unpack_int (ptr, &count);
   for (prm_index = 0; prm_index < count; prm_index++)

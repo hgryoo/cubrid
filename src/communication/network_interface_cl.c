@@ -4655,7 +4655,17 @@ csession_find_or_create_session (SESSION_ID * session_id, int *row_count, char *
 	  ptr = or_unpack_int (ptr, &update_parameter_values);
 	  if (update_parameter_values)
 	    {
-	      ptr = sysprm_unpack_session_parameters (ptr, &session_params);
+	      const SESSION_PARAM *fill_from = NULL;
+
+#if defined(MULTI_CONN_TO_A_SERVER)
+	      if (boot_is_sub_client ())
+		{
+		  /* its own values, not prm_Def, whose strings the main client frees as soon as it replaces them */
+		  fill_from = (sysprm_Sub_client_session_params != NULL) ? sysprm_Sub_client_session_params :
+		    cached_session_parameters;
+		}
+#endif
+	      ptr = sysprm_unpack_session_parameters (ptr, fill_from, &session_params);
 	    }
 	  if (ptr != NULL)
 	    {
