@@ -262,7 +262,8 @@ extern "C"
 
 #if defined (__cplusplus)
 /* the flags the session tests read, which never change at run time: as constant expressions, the test of a constant
- * id is decided when compiling */
+ * id is decided when compiling. static, not inline: an inline variable becomes a GNU unique symbol, which keeps a
+ * dlopen'ed library from unloading */
   static constexpr unsigned int prm_Session_flags[] = {
 #define SYSPRM_DEF(id, name, flags, ...) ((flags) & SERVER_SESSION_MASK),
 #include "system_parameter.def"

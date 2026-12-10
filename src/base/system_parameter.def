@@ -23,9 +23,15 @@
  *             set_dup, get_dup)
  *
  * Keep the entries in the order of their names compared without case; the build fails on an entry out of that order.
- * system_parameter.h makes enum param_id and system_parameter.c makes prm_Def[] from this file, so a PARAM_ID changes
- * whenever a parameter is added: give another process the name of a parameter, never its id.
- * No include guard: it is included once per expansion.
+ * system_parameter.h makes enum param_id and prm_Session_flags[], and system_parameter.c makes prm_Def[] and
+ * prm_Names[] from this file, so a PARAM_ID changes whenever a parameter is added: give another process the name of a
+ * parameter, never its id.
+ * The values are written with the PRMV_* macros of system_parameter.c; PRMV_NONE is no value.
+ * A preprocessor directive cannot sit in the macro arguments: an entry whose value differs by build is written whole
+ * in each branch of #if/#else, with the same session bits (SERVER_SESSION_MASK) in every branch.
+ * The history of an entry from before this file: git log -S'PRM_ID_X' <commit>^ -- src/base/system_parameter.[ch],
+ * where <commit> is the one that added this file (git log --diff-filter=A -- src/base/system_parameter.def).
+ * Adding a parameter: see src/base/AGENTS.md. No include guard: it is included once per expansion.
  */
 
 SYSPRM_DEF (PRM_ID_ACCESS_IP_CONTROL, "access_ip_control",
@@ -286,6 +292,24 @@ SYSPRM_DEF (PRM_ID_TCP_CONNECTION_TIMEOUT, "connection_timeout",
 	    PRMV_INT (5), PRMV_INT (5),
 	    PRMV_NONE, PRMV_INT (-1),
 	    NULL, NULL)
+/* Optimizer cost unit prices of query_planner.c (CBRD-27126). The optimizer runs on the client, so these are
+ * PRM_FOR_CLIENT and take effect from the next compilation after SET SYSTEM PARAMETERS.
+ * PRM_FOR_QRY_STRING puts a tuned value into the XASL cache key (like max_hash_list_scan_size):
+ * without it a session that changes a price keeps hitting plans another session -- or its own
+ * past -- compiled under the old prices, and a new session inherits them. Only values that
+ * differ from the default are appended, so an untouched configuration keeps its cache keys.
+ * Every default is the literal query_planner.c used to hard-code, so an untouched
+ * configuration prices plans exactly as before. cost_seq_page is the unit of the model
+ * (one sequential page read = 1.0); tune the others as ratios to it. The per-tuple CPU
+ * price is an integer reciprocal, cost_cpu_tuples_per_page = 400 ("one page read costs as
+ * much as handling 400 tuples"), because the former literal 0.0025 has no exact float and
+ * 1.0 / 400 reproduces that double bit for bit; a float parameter would have shifted every
+ * cost by 2e-8 and flipped .5 roundings in plan dumps. Its lower bound is 1 (a divisor).
+ * A lower bound of 0 is allowed on the page prices, as in PostgreSQL, to price a term as
+ * free. cost_effective_cache_pages is a floor of the cache the optimizer assumes: the
+ * server's data_buffer_pages is used when larger (CBRD-27474), so 0 or a small value does not
+ * lower the cache below the buffer. It is denominated in pages (not bytes) so the default
+ * equals the former 32768 on every page size. */
 SYSPRM_DEF (PRM_ID_COST_CPU_TUPLES_PER_PAGE, "cost_cpu_tuples_per_page",
 	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
 	    PRM_INTEGER,
@@ -310,25 +334,6 @@ SYSPRM_DEF (PRM_ID_COST_RANDOM_PAGE, "cost_random_page",
 	    PRMV_FLOAT (1.0f), PRMV_FLOAT (1.0f),
 	    PRMV_FLOAT (100000.0f), PRMV_FLOAT (0.0f),
 	    NULL, NULL)
-/* Optimizer cost unit prices (CBRD-27126). The optimizer runs on the client, so these are
- * PRM_FOR_CLIENT and take effect from the next compilation after SET SYSTEM PARAMETERS.
- * PRM_FOR_QRY_STRING puts a tuned value into the XASL cache key (like max_hash_list_scan_size):
- * without it a session that changes a price keeps hitting plans another session -- or its own
- * past -- compiled under the old prices, and a new session inherits them. Only values that
- * differ from the default are appended, so an untouched configuration keeps its cache keys.
- * Every default is the literal query_planner.c used to hard-code, so an untouched
- * configuration prices plans exactly as before. cost_seq_page is the unit of the model
- * (one sequential page read = 1.0); tune the others as ratios to it. The per-tuple CPU
- * price is an integer reciprocal, cost_cpu_tuples_per_page = 400 ("one page read costs as
- * much as handling 400 tuples"), because the former literal 0.0025 has no exact float and
- * 1.0 / 400 reproduces that double bit for bit; a float parameter would have shifted every
- * cost by 2e-8 and flipped .5 roundings in plan dumps. Its lower bound is 1 (a divisor).
- * A lower bound of 0 is allowed on the page prices, as in PostgreSQL, to price a term as
- * free. cost_effective_cache_pages is a floor of the cache the optimizer assumes: the
- * server's data_buffer_pages is used when larger (CBRD-27474), so 0 or a small value does not
- * lower the cache below the buffer. It is denominated in pages (not bytes) so the default
- * equals the former 32768 on every page size. */
-/* optimizer cost unit prices (query_planner.c) */
 SYSPRM_DEF (PRM_ID_COST_SEQ_PAGE, "cost_seq_page",
 	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
 	    PRM_FLOAT,
@@ -498,7 +503,6 @@ SYSPRM_DEF (PRM_ID_DEBUG_REPLICATION_DATA, "debug_replication_data",
 	    PRMV_NONE, PRMV_NONE,
 	    NULL, NULL)
 /* The DEDUPLICATE index feature was removed; the value is accepted and ignored. */
-/* deprecated: the DEDUPLICATE index feature was removed */
 SYSPRM_DEF (PRM_ID_DEDUPLICATE_KEY_LEVEL, "deduplicate_key_level",
 	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_USER_CHANGE | PRM_DEPRECATED,
 	    PRM_INTEGER,
@@ -562,7 +566,7 @@ SYSPRM_DEF (PRM_ID_DWB_LOGGING, "double_write_buffer_logging",
 SYSPRM_DEF (PRM_ID_DWB_SIZE, "double_write_buffer_size",
 	    PRM_FOR_SERVER | PRM_USER_CHANGE,
 	    PRM_INTEGER,
-	    PRMV_INT ((2 * 1024 * 1024)), PRMV_INT ((2 * 1024 * 1024)),	/* 2M */ /* 2M */
+	    PRMV_INT ((2 * 1024 * 1024)), PRMV_INT ((2 * 1024 * 1024)),	/* 2M */
 	    PRMV_INT ((32 * 1024 * 1024)), PRMV_INT (0),	/* 32M */
 	    NULL, NULL)
 /* eager receive: the transaction thread waits on its socket for the next request; 0 disables */
@@ -1236,7 +1240,7 @@ SYSPRM_DEF (PRM_ID_INSERT_MODE, "insert_execution_mode",
 	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
 	    PRM_INTEGER,
 	    PRMV_INT (1 + 2), PRMV_INT (1 + 2),
-	    PRMV_INT (31), PRMV_INT (0),	/* For backward compatibility */
+	    PRMV_INT (31 /* For backward compatibility */), PRMV_INT (0),
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_INTL_CHECK_INPUT_STRING, "intl_check_input_string",
 	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE,
@@ -1474,7 +1478,7 @@ SYSPRM_DEF (PRM_ID_PB_LRU_HOT_RATIO, "lru_hot_ratio",
 SYSPRM_DEF (PRM_ID_MAX_AGG_HASH_SIZE, "max_agg_hash_size",
 	    PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_SIZE_UNIT,
 	    PRM_BIGINT,
-	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */ /* 2 MB */
+	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */
 	    PRMV_BIGINT (128 * 1024 * 1024), PRMV_BIGINT (32 * 1024),	/* 128 MB */ /* 32 KB */
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_HF_MAX_BESTSPACE_ENTRIES, "max_bestspace_entries",
@@ -1492,7 +1496,7 @@ SYSPRM_DEF (PRM_ID_CSS_MAX_CLIENTS, "max_clients",
 SYSPRM_DEF (PRM_ID_MAX_CONNECT_BY_DFS_SIZE, "max_connect_by_dfs_size",
 	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT,
 	    PRM_BIGINT,
-	    PRMV_BIGINT (8 * 1024 * 1024), PRMV_BIGINT (8 * 1024 * 1024),	/* 8 MB */ /* 8 MB */
+	    PRMV_BIGINT (8 * 1024 * 1024), PRMV_BIGINT (8 * 1024 * 1024),	/* 8 MB */
 	    PRMV_BIGINT (128 * 1024 * 1024), PRMV_BIGINT (0),	/* 128 MB */
 	    NULL, NULL)
 #if defined (SERVER_MODE)
@@ -1543,7 +1547,7 @@ SYSPRM_DEF (PRM_ID_MAX_FLUSH_SIZE_PER_SECOND, "max_flush_size_per_second",
 SYSPRM_DEF (PRM_ID_MAX_HASH_LIST_SCAN_SIZE, "max_hash_list_scan_size",
 	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT,
 	    PRM_BIGINT,
-	    PRMV_BIGINT (8 * 1024 * 1024), PRMV_BIGINT (8 * 1024 * 1024),	/* 8 MB */ /* 8 MB */
+	    PRMV_BIGINT (8 * 1024 * 1024), PRMV_BIGINT (8 * 1024 * 1024),	/* 8 MB */
 	    PRMV_BIGINT (128 * 1024 * 1024), PRMV_BIGINT (0),	/* 128 MB */
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_LK_MAX_SCANID_BIT, "max_index_scan_count",
@@ -1642,7 +1646,7 @@ SYSPRM_DEF (PRM_ID_MAX_REQUEST_WORKER, "max_request_worker",
 SYSPRM_DEF (PRM_ID_MAX_SUBQUERY_CACHE_SIZE, "max_subquery_cache_size",
 	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT,
 	    PRM_BIGINT,
-	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */ /* 2 MB */
+	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */
 	    PRMV_BIGINT (16 * 1024 * 1024), PRMV_BIGINT (0),	/* 16 MB */
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_LOG_MEDIA_FAILURE_SUPPORT, "media_failure_support",
@@ -1654,7 +1658,7 @@ SYSPRM_DEF (PRM_ID_LOG_MEDIA_FAILURE_SUPPORT, "media_failure_support",
 SYSPRM_DEF (PRM_ID_MEMOIZE_MEMORY_LIMIT, "memoize_memory_limit",
 	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT,
 	    PRM_BIGINT,
-	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */ /* 2 MB */
+	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */
 	    PRMV_NONE, PRMV_BIGINT (0),
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_CSS_MIN_CONNECTION_WORKER, "min_connection_worker",
@@ -2125,7 +2129,7 @@ SYSPRM_DEF (PRM_ID_RECOVERY_REDO_MINIMUM_JOB_COUNT, "recovery_redo_minimum_job_c
 SYSPRM_DEF (PRM_ID_CSS_RECV_BUDGET_PER_CONNECTION, "recv_budget_per_connection",
 	    PRM_FOR_SERVER,
 	    PRM_INTEGER,
-	    PRMV_INT (16 * 1024), PRMV_INT (16 * 1024),	/* 16KB */ /* 16KB */
+	    PRMV_INT (16 * 1024), PRMV_INT (16 * 1024),	/* 16KB */
 	    PRMV_INT (1 * 1024 * 1024 * 1024), PRMV_INT (0),	/* 1GB */ /* no limit */
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_REGEXP_ENGINE, "regexp_engine",
@@ -2186,14 +2190,15 @@ SYSPRM_DEF (PRM_ID_ROW_SNAPSHOT_MAX_ROWS, "row_snapshot_max_rows",
 SYSPRM_DEF (PRM_ID_CSS_SEND_BUDGET_PER_CONNECTION, "send_budget_per_connection",
 	    PRM_FOR_SERVER,
 	    PRM_INTEGER,
-	    PRMV_INT (32 * 1024), PRMV_INT (32 * 1024),	/* 32KB */ /* 32KB */
+	    PRMV_INT (32 * 1024), PRMV_INT (32 * 1024),	/* 32KB */
 	    PRMV_INT (1 * 1024 * 1024 * 1024), PRMV_INT (0),	/* 1GB */ /* no limit */
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_CSS_SEND_QUEUE_ROOM_WAIT_MSECS, "send_queue_room_wait_msecs",
 	    PRM_FOR_SERVER | PRM_HIDDEN,
 	    PRM_INTEGER,
 	    PRMV_INT (1000), PRMV_INT (1000),	/* 1 s: normal waits under a starved drain measured 0.6-10.8 ms */
-	    /* connection_timeout's default: the waiter may hold a heap page latch, so it should not outwait a stalled peer */
+	    /* connection_timeout's default: the waiter may hold a heap page latch, so it should not outwait a
+	     * stalled peer */
 	    /* 0: close the connection at once, without waiting */
 	    PRMV_INT (5000), PRMV_INT (0),
 	    NULL, NULL)
@@ -2218,7 +2223,7 @@ SYSPRM_DEF (PRM_ID_SERVICE_SERVICE_LIST, "service::service",
 SYSPRM_DEF (PRM_ID_SESSION_STATE_TIMEOUT, "session_state_timeout",
 	    PRM_FOR_SERVER | PRM_TEST_CHANGE,
 	    PRM_INTEGER,
-	    PRMV_INT (60 * 60 * 6), PRMV_INT (60 * 60 * 6),	/* 6 hours */ /* 6 hours */
+	    PRMV_INT (60 * 60 * 6), PRMV_INT (60 * 60 * 6),	/* 6 hours */
 	    PRMV_INT (60 * 60 * 24 * 365), PRMV_INT (60),	/* 1 nonleap year */ /* 1 minute */
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_SHUTDOWN_WAIT_TIME_IN_SECS, "shutdown_wait_time_in_secs",
@@ -2386,6 +2391,7 @@ SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE, "tcp_keepalive",
 	    PRMV_BOOL (true), PRMV_BOOL (true),
 	    PRMV_NONE, PRMV_NONE,
 	    NULL, NULL)
+/* retry count */
 SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE_COUNT, "tcp_keepalive_count",
 	    PRM_FOR_SERVER,
 	    PRM_INTEGER,
@@ -2395,13 +2401,14 @@ SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE_COUNT, "tcp_keepalive_count",
 SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE_IDLE, "tcp_keepalive_idle",
 	    PRM_FOR_SERVER,
 	    PRM_INTEGER,
-	    PRMV_INT (300), PRMV_INT (300),	/* 5 min */ /* 5 min */
+	    PRMV_INT (300), PRMV_INT (300),	/* 5 min */
 	    PRMV_INT (60 * 60 * 24 * 365), PRMV_INT (60),	/* 1 year */ /* 1 min */
 	    NULL, NULL)
+/* probe interval */
 SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE_INTERVAL, "tcp_keepalive_interval",
 	    PRM_FOR_SERVER,
 	    PRM_INTEGER,
-	    PRMV_INT (300), PRMV_INT (300),	/* 5 min */ /* 5 min */
+	    PRMV_INT (300), PRMV_INT (300),	/* 5 min */
 	    PRMV_INT (60 * 60 * 24 * 365), PRMV_INT (60),	/* 1 year */ /* 1 min */
 	    NULL, NULL)
 SYSPRM_DEF (PRM_ID_TCP_NODELAY, "tcp_nodelay",
@@ -2574,6 +2581,7 @@ SYSPRM_DEF (PRM_ID_USE_ORDERBY_SORT_LIMIT, "use_orderby_sort_limit",
 	    PRMV_BOOL (true), PRMV_BOOL (true),
 	    PRMV_NONE, PRMV_NONE,
 	    NULL, NULL)
+/* not deleted for compatibility. */
 SYSPRM_DEF (PRM_ID_USE_STAT_ESTIMATION, "use_stat_estimation",
 	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED,
 	    PRM_BOOLEAN,

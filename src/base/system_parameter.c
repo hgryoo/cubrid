@@ -396,6 +396,13 @@ SYSPRM_PARAM prm_Def[] = {
 #include "system_parameter.def"
 #undef SYSPRM_DEF
 };
+#undef PRMV_INT
+#undef PRMV_BOOL
+#undef PRMV_FLOAT
+#undef PRMV_BIGINT
+#undef PRMV_STR
+#undef PRMV_INT_LIST
+#undef PRMV_NONE
 
 /* sorted: the order check below runs on it when compiling, and sysprm_find_id () binary-searches it */
 static constexpr const char *prm_Names[] = {
@@ -1120,14 +1127,6 @@ sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool 
   int r = NO_ERROR;
   char *s;
 
-#if !defined (NDEBUG)
-  /* the session tests read prm_Session_flags, so these flags must not change at run time */
-  for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
-    {
-      assert ((GET_PRM (i)->static_flag & SERVER_SESSION_MASK) == prm_Session_flags[i]);
-    }
-#endif
-
   if (reload)
     {
       for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
@@ -1305,6 +1304,9 @@ sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool 
   for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
     {
       SYSPRM_PARAM *prm = GET_PRM (i);
+
+      /* the session tests read prm_Session_flags, so these flags must not change at run time */
+      assert ((prm->static_flag & SERVER_SESSION_MASK) == prm_Session_flags[i]);
       if (PRM_IS_FOR_SESSION (prm) && (!PRM_IS_FOR_CLIENT (prm) || !PRM_USER_CAN_CHANGE (prm)))
 	{
 	  /* session parameters can only be parameters for client that are changeable on-line */
@@ -7688,6 +7690,7 @@ char *
 sysprm_print_parameters_for_qry_string (void)
 {
   int i, n, len = LINE_MAX;
+  /* the PRM_FOR_QRY_STRING parameters, 22 in test mode, take 516 bytes as "name=;" and leave 69 for each value */
   char buf[LINE_MAX];
   char *ptr = NULL, *q = NULL;
   int size;
