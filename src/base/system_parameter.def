@@ -248,9 +248,7 @@ SYSPRM_DEF (PRM_ID_COMPACTDB_PAGE_RECLAIM_ONLY, "compactdb_page_reclaim_only",
 	    PRMV_INT (0), PRMV_INT (0),
 	    PRMV_NONE, PRMV_NONE,
 	    NULL, NULL)
-/* All the compound parameters *must* be at the end of the array so that the changes they cause are not overridden by
- * other parameters (for example in sysprm_load_and_init the parameters are set to their default in the order they
- * are found in this array). */
+/* compat_mode sets the parameters of prm_Compat_mode_values[]; prm_check_environment () applies it after them */
 SYSPRM_DEF (PRM_ID_COMPAT_MODE, "compat_mode",
 	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_COMPOUND,
 	    PRM_KEYWORD,

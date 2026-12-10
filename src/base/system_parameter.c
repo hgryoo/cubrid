@@ -2345,15 +2345,23 @@ prm_check_parameters (void)
 static void
 prm_check_environment (void)
 {
+  const auto is_new_name = [] (int id)
+  {
+    return std::any_of (std::begin (prm_Same_value_pairs), std::end (prm_Same_value_pairs),
+			[id] (const auto &pair) { return pair.new_id == id; });
+  };
+
   for (int i = 0; i < MAX_SYSTEM_PARAMS; i++)
     {
-      prm_set_from_environment (GET_PRM (i));
+      if (i != PRM_ID_COMPAT_MODE && !is_new_name (i))
+	{
+	  prm_set_from_environment (GET_PRM (i));
+	}
     }
 
-  /* compat_mode sets other parameters: it wins over them when both are set */
+  /* after the others, so that when both are set compat_mode wins over the parameters it sets, and the new name of a
+   * setting over its old name */
   prm_set_from_environment (GET_PRM (PRM_ID_COMPAT_MODE));
-
-  /* the new name of a setting wins over its old name when both are set */
   for (const auto &pair : prm_Same_value_pairs)
     {
       prm_set_from_environment (GET_PRM (pair.new_id));
