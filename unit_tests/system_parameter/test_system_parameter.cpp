@@ -30,15 +30,57 @@
 #include "catch2/catch.hpp"
 
 #include "config.h"
+#include "error_manager.h"
 #include "object_representation.h"
 #include "system_parameter.h"
+#include "thread_manager.hpp"
 
 #include <cmath>
 #include <limits>
 #include <vector>
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
 namespace
 {
+  /*
+   * what a server has before it reads a request, set up once for the run: the error manager, and an entry of this
+   * thread with its error context, where an unpack that fails sets its error. $CUBRID, under which the error
+   * messages are looked up, is a new empty directory
+   */
+  class test_environment
+  {
+    public:
+      test_environment ()
+      {
+	THREAD_ENTRY *thread_p = NULL;
+
+	if (mkdtemp (m_root) == NULL || setenv ("CUBRID", m_root, 1) != 0)
+	  {
+	    perror ("test_system_parameter: $CUBRID");
+	    abort ();
+	  }
+	if (er_init (NULL, ER_NEVER_EXIT) != NO_ERROR)
+	  {
+	    fprintf (stderr, "test_system_parameter: er_init failed\n");
+	    abort ();
+	  }
+	cubthread::initialize (thread_p);
+      }
+
+      ~test_environment ()
+      {
+	(void) rmdir (m_root);
+      }
+
+    private:
+      char m_root[sizeof ("/tmp/test_system_parameter_XXXXXX")] = "/tmp/test_system_parameter_XXXXXX";
+  };
+
+  test_environment environment;
+
   /* pack one change as a client does, then unpack it as the server does */
   SYSPRM_ERR
   check_one (PARAM_ID prm_id, const SYSPRM_VALUE &value, bool *need_dba)
@@ -55,7 +97,7 @@ namespace
     char *start = PTR_ALIGN (buf.data (), MAX_ALIGNMENT);
 
     (void) sysprm_pack_assign_values (start, &assign);
-    REQUIRE (sysprm_unpack_assign_values (start, &unpacked) != NULL);
+    REQUIRE (sysprm_unpack_assign_values (start, &unpacked, NULL) != NULL);
     REQUIRE (unpacked != NULL);
 
     rc = sysprm_check_server_assignments (unpacked, need_dba);
@@ -160,7 +202,7 @@ TEST_CASE ("a request that names a parameter this side does not have is skipped"
   ptr = or_pack_int (ptr, PRM_BOOLEAN);
   ptr = or_pack_int (ptr, 1);
 
-  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked) != NULL);
+  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked, NULL) != NULL);
   REQUIRE (unpacked == NULL);
 }
 
@@ -182,7 +224,7 @@ TEST_CASE ("an integer list longer than the parser allows is not unpacked", "[sy
       ptr = or_pack_int (ptr, -1);
     }
 
-  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked) == NULL);
+  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked, NULL) == NULL);
   REQUIRE (unpacked == NULL);
 
   /* 1023 values are unpacked */
@@ -192,7 +234,7 @@ TEST_CASE ("an integer list longer than the parser allows is not unpacked", "[sy
   ptr = or_pack_int (ptr, PRM_INTEGER_LIST);
   ptr = or_pack_int (ptr, 1023);
 
-  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked) != NULL);
+  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked, NULL) != NULL);
   REQUIRE (unpacked != NULL);
   REQUIRE (unpacked->prm_id == PRM_ID_CALL_STACK_DUMP_ACTIVATION);
   sysprm_free_assign_values (&unpacked);

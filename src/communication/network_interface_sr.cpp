@@ -9500,11 +9500,17 @@ sprm_server_change_parameters (THREAD_ENTRY *thread_p, unsigned int rid, char *r
   SYSPRM_ASSIGN_VALUE *assignments = NULL;
   SYSPRM_ERR rc = PRM_ERR_NO_ERROR;
   bool need_dba = false;
+  int skipped_count = 0;
 
   /* the client checked the changes, but the server must not trust the request: check again before any change */
-  if (sysprm_unpack_assign_values (request, &assignments) == NULL)
+  if (sysprm_unpack_assign_values (request, &assignments, &skipped_count) == NULL)
     {
       rc = PRM_ERR_BAD_VALUE;
+    }
+  else if (skipped_count > 0)
+    {
+      /* a name this server does not have: change none */
+      rc = PRM_ERR_UNKNOWN_PARAM;
     }
   else
     {
@@ -9596,11 +9602,18 @@ sprm_server_obtain_parameters (THREAD_ENTRY *thread_p, unsigned int rid, char *r
   char *ptr = NULL, *reply_data = NULL;
   int reply_data_size;
   SYSPRM_ASSIGN_VALUE *prm_values = NULL;
+  int skipped_count = 0;
 
-  if (sysprm_unpack_assign_values (request, &prm_values) == NULL)
+  if (sysprm_unpack_assign_values (request, &prm_values, &skipped_count) == NULL)
     {
       /* reply the error with an empty list */
       rc = PRM_ERR_BAD_VALUE;
+    }
+  else if (skipped_count > 0)
+    {
+      /* a name this server does not have: reply the error with an empty list */
+      rc = PRM_ERR_UNKNOWN_PARAM;
+      sysprm_free_assign_values (&prm_values);
     }
   xsysprm_obtain_server_parameters (prm_values);
   reply_data_size = sysprm_packed_assign_values_length (prm_values, 0);
@@ -10703,6 +10716,19 @@ ssession_find_or_create_session (THREAD_ENTRY *thread_p, unsigned int rid, char 
   ptr = or_unpack_int (request, (int *) &id);
   ptr = or_unpack_stream (ptr, server_session_key, SERVER_SESSION_KEY_SIZE);
   ptr = sysprm_unpack_session_parameters (ptr, NULL, &session_params);
+  if (ptr == NULL)
+    {
+      /* the rest of the request cannot be located; a proof made for it is spent, as on the other replies here */
+      (void) css_consume_auth_proof (thread_p->conn_entry, NULL, NULL);
+      ASSERT_ERROR_AND_SET (error);
+      (void) return_error_to_client (thread_p, rid);
+
+      ptr = or_pack_int (reply, 0);
+      ptr = or_pack_int (ptr, error);
+      css_send_reply_and_data_to_client (thread_p->conn_entry, rid, reply, OR_ALIGNED_BUF_SIZE (a_reply), NULL, 0,
+					 nullptr);
+      return;
+    }
   ptr = or_unpack_string_alloc (ptr, &db_user);
   ptr = or_unpack_string_alloc (ptr, &host);
   ptr = or_unpack_string_alloc (ptr, &program_name);

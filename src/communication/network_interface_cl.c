@@ -10174,7 +10174,11 @@ sysprm_obtain_server_parameters (SYSPRM_ASSIGN_VALUE ** prm_values_ptr)
 	  goto cleanup;
 	}
 
-      (void) sysprm_unpack_assign_values (receive_data, &updated_prm_values);
+      if (sysprm_unpack_assign_values (receive_data, &updated_prm_values, NULL) == NULL)
+	{
+	  rc = PRM_ERR_BAD_VALUE;
+	  goto cleanup;
+	}
 
       /* free old values */
       sysprm_free_assign_values (prm_values_ptr);
@@ -10242,7 +10246,11 @@ sysprm_get_force_server_parameters (SYSPRM_ASSIGN_VALUE ** change_values)
 
   if (area != NULL)
     {
-      (void) sysprm_unpack_assign_values (area, change_values);
+      if (sysprm_unpack_assign_values (area, change_values, NULL) == NULL)
+	{
+	  ASSERT_ERROR_AND_SET (error);
+	  goto error;
+	}
       free_and_init (area);
     }
 

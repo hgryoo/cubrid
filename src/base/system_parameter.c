@@ -6736,6 +6736,7 @@ sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE dat
 	else if (temp < 0 || temp > PRM_MAX_INT_LIST_COUNT)
 	  {
 	    /* the count comes from the peer; the parser of a client refuses a longer list */
+	    er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_NET_DATASIZE_MISMATCH, 2, PRM_MAX_INT_LIST_COUNT, temp);
 	    return NULL;
 	  }
 	else
@@ -6769,6 +6770,7 @@ sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE dat
 
     default:
       /* a value of a type this side does not know cannot be skipped */
+      er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_NET_DATASIZE_MISMATCH, 2, (int) PRM_NO_TYPE - 1, (int) datatype);
       return NULL;
     }
 
@@ -7039,16 +7041,21 @@ sysprm_packed_assign_values_length (const SYSPRM_ASSIGN_VALUE * assign_values, i
  *			     sysprm_assing_values are packed.
  * assign_values_ptr (out) : pointer to the unpacked list of
  *			     sysprm_assing_values.
+ * skipped_count (out)	   : number of values skipped for a name or datatype this side does not have; may be NULL
  */
 char *
-sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr)
+sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr, int *skipped_count)
 {
   SYSPRM_ASSIGN_VALUE *assign_values = NULL, *last_assign_val = NULL;
   SYSPRM_ASSIGN_VALUE *assign_val = NULL;
-  int i = 0, count = 0;
+  int i = 0, count = 0, skipped = 0;
 
   assert (assign_values_ptr != NULL);
   *assign_values_ptr = NULL;
+  if (skipped_count != NULL)
+    {
+      *skipped_count = 0;
+    }
 
   if (ptr == NULL)
     {
@@ -7081,6 +7088,7 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
       if (assign_val->prm_id == PRM_ID_COUNT)
 	{
 	  free_and_init (assign_val);
+	  skipped++;
 	  continue;
 	}
 
@@ -7097,6 +7105,10 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
     }
 
   *assign_values_ptr = assign_values;
+  if (skipped_count != NULL)
+    {
+      *skipped_count = skipped;
+    }
   return ptr;
 
 error:
