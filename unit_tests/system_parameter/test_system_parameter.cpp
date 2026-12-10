@@ -55,8 +55,9 @@ namespace
   /*
    * what a server has before it reads a request, set up once for the run: the error manager, an entry of this
    * thread with its error context, where an unpack that fails sets its error, and the parameters loaded by
-   * sysprm_load_and_init (), which also numbers the session parameters. $CUBRID, under which the error messages are
-   * looked up, is a new directory that holds only an empty cubrid.conf
+   * sysprm_load_and_init (), which also numbers the session parameters from an empty cubrid.conf. A new directory
+   * holds that file and the error log. In SERVER_MODE er_init () uses the error context of the thread entry, so the
+   * thread entry comes first
    */
   class test_environment
   {
@@ -65,24 +66,24 @@ namespace
       {
 	THREAD_ENTRY *thread_p = NULL;
 
-	if (mkdtemp (m_root) == NULL || setenv ("CUBRID", m_root, 1) != 0)
+	/* a CUBRID process needs $CUBRID; without an installed one, the new directory stands for it */
+	if (mkdtemp (m_root) == NULL || setenv ("CUBRID", m_root, 0) != 0)
 	  {
 	    perror ("test_system_parameter: $CUBRID");
 	    abort ();
 	  }
 	m_conf = std::string (m_root) + "/cubrid.conf";
+	m_log = std::string (m_root) + "/test_system_parameter.err";
 	if (!std::ofstream (m_conf))
 	  {
 	    perror ("test_system_parameter: cubrid.conf");
 	    abort ();
 	  }
-	if (er_init (NULL, ER_NEVER_EXIT) != NO_ERROR)
-	  {
-	    fprintf (stderr, "test_system_parameter: er_init failed\n");
-	    abort ();
-	  }
 	cubthread::initialize (thread_p);
-	/* with a database name, the message catalogs, which $CUBRID does not have, are not opened */
+	/* without the message catalogs of an installed $CUBRID, er_init () returns an error, but the error manager
+	 * still sets errors with its built-in messages, which is all a failed unpack needs */
+	(void) er_init (m_log.c_str (), ER_NEVER_EXIT);
+	/* with a database name, the message catalogs are not opened */
 	if (sysprm_load_and_init ("test_system_parameter", m_conf.c_str (), SYSPRM_LOAD_ALL) != NO_ERROR)
 	  {
 	    fprintf (stderr, "test_system_parameter: sysprm_load_and_init failed\n");
@@ -93,12 +94,14 @@ namespace
       ~test_environment ()
       {
 	(void) remove (m_conf.c_str ());
+	(void) remove (m_log.c_str ());
 	(void) rmdir (m_root);
       }
 
     private:
       char m_root[sizeof ("/tmp/test_system_parameter_XXXXXX")] = "/tmp/test_system_parameter_XXXXXX";
       std::string m_conf;
+      std::string m_log;
   };
 
   test_environment environment;
