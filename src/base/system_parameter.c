@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -5946,6 +5947,66 @@ sysprm_set_sub_client_session_value (PARAM_ID prm_id, SYSPRM_VALUE value)
 }
 #endif
 
+/* *INDENT-OFF* */
+/* the member of SYSPRM_VALUE that holds a value of type T */
+template <typename T> struct sysprm_member;
+template <> struct sysprm_member<int> { static int &of (SYSPRM_VALUE &v) { return v.i; } };
+template <> struct sysprm_member<bool> { static bool &of (SYSPRM_VALUE &v) { return v.b; } };
+template <> struct sysprm_member<float> { static float &of (SYSPRM_VALUE &v) { return v.f; } };
+template <> struct sysprm_member<UINT64> { static UINT64 &of (SYSPRM_VALUE &v) { return v.bi; } };
+template <> struct sysprm_member<char *> { static char *&of (SYSPRM_VALUE &v) { return v.str; } };
+template <> struct sysprm_member<int *> { static int *&of (SYSPRM_VALUE &v) { return v.integer_list; } };
+
+/*
+ * prm_set_typed_value () - set the value of a parameter, of the sub-client session when one is set on this thread
+ *
+ * NOTE: a value that points to memory (a string, an integer list) becomes owned by the parameter; the value it
+ *	 replaces is released by sysprm_release_replaced_value ().
+ */
+template <typename T>
+static void
+prm_set_typed_value (PARAM_ID prm_id, T value)
+{
+  SYSPRM_PARAM *prm = GET_PRM (prm_id);
+
+#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
+  SYSPRM_VALUE sub_client_value;
+  sysprm_member<T>::of (sub_client_value) = value;
+  if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
+    {
+      return;
+    }
+#endif
+
+  if constexpr (std::is_pointer_v<T>)
+    {
+#if defined (SERVER_MODE)
+      /* from reading the old value to keeping it: two changes at the same time must not take the same old value */
+      std::lock_guard<std::mutex> lock (sysprm_Replaced_values_mutex);
+#endif
+      T old_value = NULL;
+
+      if (PRM_IS_ALLOCATED (prm))
+	{
+	  old_value = sysprm_member<T>::of (prm->value.v);
+	  PRM_CLEAR_BIT (PRM_ALLOCATED, prm->dynamic_flag);
+	}
+      sysprm_member<T>::of (prm->value.v) = value;
+      if (value != NULL)
+	{
+	  PRM_SET_BIT (PRM_ALLOCATED, prm->dynamic_flag);
+	}
+      sysprm_release_replaced_value (old_value);
+      sysprm_update_flag_different (prm);
+    }
+  else
+    {
+      sysprm_member<T>::of (prm->value.v) = value;
+      sysprm_update_flag_different (prm);
+    }
+}
+/* *INDENT-ON* */
+
 /*
  * prm_set_integer_value () - set a new value to a parameter of type integer
  *
@@ -5960,22 +6021,7 @@ prm_set_integer_value (PARAM_ID prm_id, int value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_INTEGER (GET_PRM (prm_id)) || PRM_IS_KEYWORD (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.i = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_INT (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -5990,22 +6036,7 @@ prm_set_bool_value (PARAM_ID prm_id, bool value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_BOOLEAN (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.b = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_BOOL (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -6020,22 +6051,7 @@ prm_set_float_value (PARAM_ID prm_id, float value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_FLOAT (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.f = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_FLOAT (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -6050,38 +6066,7 @@ prm_set_string_value (PARAM_ID prm_id, char *value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_STRING (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.str = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-#if defined (SERVER_MODE)
-  /* from reading the old value to keeping it: two changes at the same time must not take the same old value */
-  std::lock_guard < std::mutex > lock (sysprm_Replaced_values_mutex);
-#endif /* SERVER_MODE */
-  char *old_value = NULL;
-
-  if (PRM_IS_ALLOCATED (GET_PRM (prm_id)))
-    {
-      old_value = PRM_GET_STRING (GET_PRM (prm_id)->value);
-      PRM_CLEAR_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  PRM_GET_STRING (GET_PRM (prm_id)->value) = value;
-  if (PRM_GET_STRING (GET_PRM (prm_id)->value) != NULL)
-    {
-      PRM_SET_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  sysprm_release_replaced_value (old_value);	/* in the server, the caller holds sysprm_Replaced_values_mutex */
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -6097,38 +6082,7 @@ prm_set_integer_list_value (PARAM_ID prm_id, int *value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_INTEGER_LIST (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.integer_list = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-#if defined (SERVER_MODE)
-  /* from reading the old value to keeping it: two changes at the same time must not take the same old value */
-  std::lock_guard < std::mutex > lock (sysprm_Replaced_values_mutex);
-#endif /* SERVER_MODE */
-  int *old_value = NULL;
-
-  if (PRM_IS_ALLOCATED (GET_PRM (prm_id)))
-    {
-      old_value = PRM_GET_INTEGER_LIST (GET_PRM (prm_id)->value);
-      PRM_CLEAR_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  PRM_GET_INTEGER_LIST (GET_PRM (prm_id)->value) = value;
-  if (PRM_GET_INTEGER_LIST (GET_PRM (prm_id)->value) != NULL)
-    {
-      PRM_SET_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  sysprm_release_replaced_value (old_value);	/* in the server, the caller holds sysprm_Replaced_values_mutex */
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -6199,22 +6153,7 @@ prm_set_bigint_value (PARAM_ID prm_id, UINT64 value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_BIGINT (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.bi = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_BIGINT (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
