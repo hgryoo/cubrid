@@ -402,6 +402,39 @@ static constexpr const char *prm_Names[] = {
 #include "system_parameter.def"
 #undef SYSPRM_DEF
 };
+
+static constexpr char
+sysprm_lower (char c)
+{
+  return (c >= 'A' && c <= 'Z') ? (char) (c - 'A' + 'a') : c;
+}
+
+/* the order of system_parameter.def: names compared without case */
+static constexpr int
+sysprm_compare_names (const char *a, const char *b)
+{
+  while (*a != '\0' && sysprm_lower (*a) == sysprm_lower (*b))
+    {
+      a++;
+      b++;
+    }
+  return (unsigned char) sysprm_lower (*a) - (unsigned char) sysprm_lower (*b);
+}
+
+static constexpr bool
+sysprm_names_are_in_order ()
+{
+  for (int i = 1; i < PRM_ID_COUNT; i++)
+    {
+      if (sysprm_compare_names (prm_Names[i - 1], prm_Names[i]) >= 0)
+	{
+	  return false;
+	}
+    }
+  return true;
+}
+
+static_assert (sysprm_names_are_in_order (), "system_parameter.def: put the entry where its name sorts, case ignored");
 /* *INDENT-ON* */
 #define PRM_NAME(id) (prm_Names[(id)])
 
