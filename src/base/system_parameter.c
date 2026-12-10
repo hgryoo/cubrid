@@ -689,8 +689,7 @@ static const int call_stack_dump_error_codes[] = {
 typedef enum
 {
   PRM_PRINT_NONE = 0,
-  PRM_PRINT_NAME,
-  PRM_PRINT_ID
+  PRM_PRINT_NAME
 } PRM_PRINT_MODE;
 
 typedef enum
@@ -2789,11 +2788,7 @@ prm_print (const SYSPRM_PARAM * prm, char *buf, size_t len, PRM_PRINT_MODE print
       assert (prm->get_dup != NULL);
     }
 
-  if (print_mode == PRM_PRINT_ID)
-    {
-      snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%d=", prm->id);
-    }
-  else if (print_mode == PRM_PRINT_NAME)
+  if (print_mode == PRM_PRINT_NAME)
     {
       snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%s=", prm->name);
     }
@@ -3019,11 +3014,7 @@ sysprm_print_sysprm_value (PARAM_ID prm_id, SYSPRM_VALUE value, char *buf, size_
       assert (prm->get_dup != NULL);
     }
 
-  if (print_mode == PRM_PRINT_ID)
-    {
-      snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%d=", prm_id);
-    }
-  else if (print_mode == PRM_PRINT_NAME)
+  if (print_mode == PRM_PRINT_NAME)
     {
       snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%s=", prm->name);
     }
@@ -7521,13 +7512,13 @@ sysprm_is_in_qry_string (PARAM_ID prm_id, const char *qry_string)
     {
       return false;
     }
-  /* the parameters follow the last '?' of the text, each as "<id>=<value>;" */
+  /* the parameters follow the last '?' of the text, each as "<name>=<value>;" */
   params = strrchr (qry_string, '?');
   if (params == NULL)
     {
       return false;
     }
-  n = prm_print (GET_PRM (prm_id), buf, LINE_MAX - 2, PRM_PRINT_ID, PRM_PRINT_CURR_VAL);
+  n = prm_print (GET_PRM (prm_id), buf, LINE_MAX - 2, PRM_PRINT_NAME, PRM_PRINT_CURR_VAL);
   if (n <= 0)
     {
       return false;
@@ -7573,7 +7564,7 @@ sysprm_print_parameters_for_qry_string (void)
 	  sub_client_prm.value.v = PRM_SUB_CLIENT_SESSION_PARAM (i)->value;
 	  if (PRM_IS_FOR_QRY_STRING (&sub_client_prm) && sysprm_compare_values (&sub_client_prm) != 0)
 	    {
-	      n = prm_print (&sub_client_prm, ptr, len, PRM_PRINT_ID, PRM_PRINT_CURR_VAL);
+	      n = prm_print (&sub_client_prm, ptr, len, PRM_PRINT_NAME, PRM_PRINT_CURR_VAL);
 	      ptr += n;
 	      len -= n;
 
@@ -7587,7 +7578,7 @@ sysprm_print_parameters_for_qry_string (void)
 
       if (PRM_PRINT_QRY_STRING (i))
 	{
-	  n = prm_print (GET_PRM (i), ptr, len, PRM_PRINT_ID, PRM_PRINT_CURR_VAL);
+	  n = prm_print (GET_PRM (i), ptr, len, PRM_PRINT_NAME, PRM_PRINT_CURR_VAL);
 	  ptr += n;
 	  len -= n;
 
