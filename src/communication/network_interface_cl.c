@@ -4655,7 +4655,17 @@ csession_find_or_create_session (SESSION_ID * session_id, int *row_count, char *
 	  ptr = or_unpack_int (ptr, &update_parameter_values);
 	  if (update_parameter_values)
 	    {
-	      ptr = sysprm_unpack_session_parameters (ptr, &session_params);
+	      const SESSION_PARAM *fill_from = NULL;
+
+#if defined(MULTI_CONN_TO_A_SERVER)
+	      if (boot_is_sub_client ())
+		{
+		  /* its own values, not prm_Def, whose strings the main client frees as soon as it replaces them */
+		  fill_from = (sysprm_Sub_client_session_params != NULL) ? sysprm_Sub_client_session_params :
+		    cached_session_parameters;
+		}
+#endif
+	      ptr = sysprm_unpack_session_parameters (ptr, fill_from, &session_params);
 	    }
 	  if (ptr != NULL)
 	    {
@@ -10164,7 +10174,11 @@ sysprm_obtain_server_parameters (SYSPRM_ASSIGN_VALUE ** prm_values_ptr)
 	  goto cleanup;
 	}
 
-      (void) sysprm_unpack_assign_values (receive_data, &updated_prm_values);
+      if (sysprm_unpack_assign_values (receive_data, &updated_prm_values, NULL) == NULL)
+	{
+	  rc = PRM_ERR_BAD_VALUE;
+	  goto cleanup;
+	}
 
       /* free old values */
       sysprm_free_assign_values (prm_values_ptr);
@@ -10232,7 +10246,11 @@ sysprm_get_force_server_parameters (SYSPRM_ASSIGN_VALUE ** change_values)
 
   if (area != NULL)
     {
-      (void) sysprm_unpack_assign_values (area, change_values);
+      if (sysprm_unpack_assign_values (area, change_values, NULL) == NULL)
+	{
+	  ASSERT_ERROR_AND_SET (error);
+	  goto error;
+	}
       free_and_init (area);
     }
 

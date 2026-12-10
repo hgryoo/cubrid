@@ -833,6 +833,7 @@ namespace cubpl
   sys_param::sys_param (const SYSPRM_PARAM *db_param)
     : sys_param ((int) db_param->id, (int) GET_PRM (db_param->id)->datatype, "")
   {
+    prm_name = db_param->name;
     if (prm_id < static_cast<int> (sys_param_id::PRM_ID_BEGIN))
       {
 	set_prm_value (db_param);
@@ -900,7 +901,7 @@ namespace cubpl
   }
 
 #define SYS_PARAM_PACKER_ARGS() \
-  prm_id, prm_type, prm_value
+  prm_id, prm_name, prm_type, prm_value
 
   void
   sys_param::pack (cubpacking::packer &serializator) const

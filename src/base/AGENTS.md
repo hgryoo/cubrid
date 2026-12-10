@@ -109,7 +109,8 @@ For engine-wide coding style, memory/exception handling, and error-code conventi
 
 | File | Description |
 |------|-------------|
-| `system_parameter.c/h` | **Largest file in base.** `PRM_ID_*` parameters, reads `cubrid.conf` |
+| `system_parameter.def` | The system parameters, one `SYSPRM_DEF` each, in name order (see [Adding a System Parameter](#adding-a-system-parameter)) |
+| `system_parameter.c/h` | **Largest file in base.** Expands `system_parameter.def` into `enum param_id` and `prm_Def[]`, reads `cubrid.conf`, packs parameters for the client/server and PL server messages |
 | `databases_file.c/h` | `databases.txt` parser and database registry |
 | `environment_variable.c/h` | `$CUBRID` path resolution and directory helpers |
 | `release_string.c/h` | Version info, disk/network/log compatibility checks |
@@ -169,7 +170,7 @@ For engine-wide coding style, memory/exception handling, and error-code conventi
 | Add error code | `error_code.h` (see [Adding a New Error Code](#adding-a-new-error-code)) |
 | Fix memory leak | `memory_alloc.c`, `resource_tracker.hpp` |
 | Fix lock-free structure | `lockfree_hashmap.hpp` (modern), `lock_free.c` (legacy) |
-| Add system parameter | `system_parameter.c/h` — add `PRM_ID_*`, update `prm_Def`, `PRM_LAST_ID` |
+| Add system parameter | `system_parameter.def` (see [Adding a System Parameter](#adding-a-system-parameter)) |
 | Fix charset/collation | `intl_support.c`, `language_support.c`, `uca_support.c` |
 | Fix timezone | `tz_support.c` |
 | Add perf counter | `cubrid statdump` shows only `PSTAT_*` counters: add the ID to `PERF_STAT_ID` in `perf_monitor.h` and the entry at the same position in `pstat_Metadata[]` (`perf_monitor.c`); a non-complex entry goes before the first complex (`PSTAT_METADATA_INIT_COMPLEX`) entry. A `cubperf` (`perf.hpp`) statset reaches statdump only when `perfmon_server_calc_stats ()` copies it into a complex `PSTAT_*` entry, as `perfmon_peek_thread_daemon_stats ()` does for `PSTAT_THREAD_DAEMON_STATS`. For a new statset, add a `PSTAT_METADATA_INIT_COMPLEX` entry with its `f_dump_in_file`, `f_dump_in_buffer`, and `f_load` functions, and add the copy in the `SERVER_MODE` block of `perfmon_server_calc_stats ()`. |
@@ -187,6 +188,23 @@ Read this before you add an `ER_*` code.
 4. If a client-facing error must also be exposed in CCI, open a separate PR in `CUBRID/cubrid-cci` for `src/cci/base_error_code.h`; do not modify files inside `cubrid-cci/` in an engine PR. The submodule bump PR normally comes from `.github/workflows/submodule-bump-receiver.yml`; check for an open bump PR before you bump the submodule by hand.
 
 How engine interfaces report errors (`er_set`, negative codes, no escaping C++ exceptions) is in [src/AGENTS.md](../AGENTS.md#resource-memory-and-error-handling).
+
+## Adding a System Parameter
+
+The procedure for adding a system parameter. Read this before you add a `PRM_ID_*`.
+
+Every parameter is one `SYSPRM_DEF` entry in `src/base/system_parameter.def`. `system_parameter.h` expands it into `enum param_id`, and `system_parameter.c` expands it into `prm_Def[]` and the name table, so the entry is the only place you edit for the parameter itself. The header comment of the `.def` file gives the order of the arguments.
+
+1. Add the entry where its name sorts: names compared byte by byte after ASCII lower-casing (`num_LRU_chains` sorts as `num_lru_chains`). The build fails on `static_assert (sysprm_names_are_in_order ()...)` when the entry is out of that order or its name is already taken, so the step is done when `system_parameter.c` compiles.
+   - Write values with `PRMV_INT ()`, `PRMV_BOOL ()`, `PRMV_FLOAT ()`, `PRMV_BIGINT ()`, `PRMV_STR ()`, `PRMV_INT_LIST ()` or `PRMV_NONE`: a brace initializer such as `{false, {.i = 60}}` splits into several macro arguments at its commas.
+   - The default and the value before loading are separate arguments and are usually the same. The second is what a reader gets before `cubrid.conf` is loaded.
+   - When a value differs by build (`SERVER_MODE`, `NDEBUG`), put the whole entry twice under `#if`/`#else`, with the same session bits in both: a preprocessor directive cannot sit inside the macro arguments.
+2. Choose the static flags (`PRM_FOR_*` and the others in `system_parameter.h`). The session bits (`PRM_FOR_SESSION`, `PRM_FOR_SERVER`, `PRM_CLIENT_SESSION`) are compiled into `prm_Session_flags[]`, which decides at compile time, in C++ code that reads a constant id, whether `prm_get_*_value (PRM_ID_*)` reads the session's value, so keep them fixed at run time; a debug assert at loading checks it. A parameter with `PRM_FOR_QRY_STRING` goes into the XASL cache key text as `<name>=<value>;` when it differs from its default.
+3. Read the parameter with `prm_get_*_value (PRM_ID_*)` and set it with `prm_set_*_value ()`.
+4. Use the id only inside the process: ids are renumbered whenever a parameter is added. Anything that leaves the process, is stored, or is written into a test carries the name, as the client/server messages, the PL server messages and the query text already do.
+   - When the PL server reads the parameter, give it `PRM_FOR_PL_CONTEXT` and add its name as a constant in `pl_engine/pl_server/src/main/java/com/cubrid/jsp/SysParam.java` and as a `static_assert (sysprm_has_name (...))` next to the others in `system_parameter.c`; the PL server looks parameters up by name, and the assert stops the build when the name in the `.def` changes.
+5. When the parameter is a new name for an existing setting, add `{old_id, new_id}` to `prm_Same_value_pairs[]`. When `compat_mode` sets it, add a row to `prm_Compat_mode_values[]`.
+6. `cubrid paramdump` prints the parameters without `PRM_HIDDEN` by default, in name order, so the new line appears at its name's place. Update the answer files that hold a full dump in the testcase PR (for example `cbrd_26111` in `cubrid-testcases-private-ex`).
 
 ## Conventions (base/-specific)
 

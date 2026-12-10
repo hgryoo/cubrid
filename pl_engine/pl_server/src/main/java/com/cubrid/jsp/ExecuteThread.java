@@ -340,7 +340,7 @@ public class ExecuteThread extends Thread {
         if (paramCnt > 0) {
             for (int i = 0; i < paramCnt; i++) {
                 SysParam sysParam = new SysParam(unpacker);
-                ctx.getSystemParameters().put(sysParam.getParamId(), sysParam);
+                ctx.getSystemParameters().put(sysParam.getParamName(), sysParam);
             }
         }
     }

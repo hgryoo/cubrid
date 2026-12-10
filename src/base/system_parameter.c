@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -139,744 +140,9 @@ static const char sysprm_conf_file_name[] = "cubrid.conf";
 static const char sysprm_ha_conf_file_name[] = "cubrid_ha.conf";
 
 
-/*
- * System variable names
- */
-// #region PRM_NAME_DEFINE
-#define PRM_NAME_ER_LOG_DEBUG "er_log_debug"
-
-#define PRM_NAME_ER_BTREE_DEBUG "er_btree_debug"
-
-#define PRM_NAME_ER_LOG_LEVEL "error_log_level"
-
-#define PRM_NAME_ER_LOG_WARNING "error_log_warning"
-
-#define PRM_NAME_ER_EXIT_ASK "inquire_on_exit"
-
-#define PRM_NAME_ER_LOG_SIZE "error_log_size"
-
-#define PRM_NAME_ER_LOG_FILE "error_log"
-
-#define PRM_NAME_IO_LOCKF_ENABLE "file_lock"
-
-#define PRM_NAME_SR_NBUFFERS "sort_buffer_pages"
-
-#define PRM_NAME_SORT_BUFFER_SIZE "sort_buffer_size"
-
-#define PRM_NAME_PB_NBUFFERS "data_buffer_pages"
-
-#define PRM_NAME_PAGE_BUFFER_SIZE "data_buffer_size"
-
-#define PRM_NAME_PB_BUFFER_FLUSH_RATIO "data_buffer_flush_ratio"
-
-#define PRM_NAME_HF_UNFILL_FACTOR "unfill_factor"
-
-#define PRM_NAME_HF_MAX_BESTSPACE_ENTRIES "max_bestspace_entries"
-
-#define PRM_NAME_AUTO_INCREMENT_CACHE_SIZE "auto_increment_cache_size"
-
-#define PRM_NAME_BT_UNFILL_FACTOR "index_unfill_factor"
-
-#define PRM_NAME_BT_OID_NBUFFERS "index_scan_oid_buffer_pages"
-
-#define PRM_NAME_BT_OID_BUFFER_SIZE "index_scan_oid_buffer_size"
-
-#define PRM_NAME_BT_INDEX_SCAN_OID_ORDER "index_scan_in_oid_order"
-
-#define PRM_NAME_BOSR_MAXTMP_PAGES "temp_file_max_size_in_pages"
-
-#define PRM_NAME_LK_TIMEOUT_MESSAGE_DUMP_LEVEL "lock_timeout_message_type"
-
-#define PRM_NAME_LK_ESCALATION_AT "lock_escalation"
-
-#define PRM_NAME_LK_ROLLBACK_ON_LOCK_ESCALATION "rollback_on_lock_escalation"
-
-#define PRM_NAME_LK_TIMEOUT_SECS "lock_timeout_in_secs"
-
-#define PRM_NAME_LK_TIMEOUT "lock_timeout"
-
-#define PRM_NAME_LK_RUN_DEADLOCK_INTERVAL "deadlock_detection_interval_in_secs"
-
-#define PRM_NAME_LOG_NBUFFERS "log_buffer_pages"
-
-#define PRM_NAME_LOG_BUFFER_SIZE "log_buffer_size"
-
-#define PRM_NAME_LOG_CHECKPOINT_NPAGES "checkpoint_every_npages"
-
-#define PRM_NAME_LOG_CHECKPOINT_SIZE "checkpoint_every_size"
-
-/* This parameter is stored in units of sec. */
-#define PRM_NAME_LOG_CHECKPOINT_INTERVAL_SECS "checkpoint_interval_in_mins"
-
-#define PRM_NAME_LOG_CHECKPOINT_INTERVAL "checkpoint_interval"
-
-#define PRM_NAME_LOG_CHECKPOINT_SLEEP_MSECS "checkpoint_sleep_msecs"
-
-#define PRM_NAME_LOG_BACKGROUND_ARCHIVING "background_archiving"
-
-#define PRM_NAME_LOG_ISOLATION_LEVEL "isolation_level"
-
-#define PRM_NAME_LOG_MEDIA_FAILURE_SUPPORT "media_failure_support"
-
-#define PRM_NAME_LOG_SWEEP_CLEAN "log_file_sweep_clean"
-
-#define PRM_NAME_COMMIT_ON_SHUTDOWN "commit_on_shutdown"
-
-#define PRM_NAME_SHUTDOWN_WAIT_TIME_IN_SECS "shutdown_wait_time_in_secs"
-
-#define PRM_NAME_CSQL_AUTO_COMMIT "csql_auto_commit"
-
-#define PRM_NAME_WS_HASHTABLE_SIZE "initial_workspace_table_size"
-
-#define PRM_NAME_WS_MEMORY_REPORT "workspace_memory_report"
-
-#define PRM_NAME_GC_ENABLE "garbage_collection"
-
-#define PRM_NAME_TCP_PORT_ID "cubrid_port_id"
-
-#define PRM_NAME_TCP_CONNECTION_TIMEOUT "connection_timeout"
-
-#define PRM_NAME_OPTIMIZATION_LEVEL "optimization_level"
-
-#define PRM_NAME_QO_DUMP "qo_dump"
-
-#define PRM_NAME_CSS_MAX_CLIENTS "max_clients"
-
-#define PRM_NAME_THREAD_STACKSIZE "thread_stacksize"
-
-#define PRM_NAME_CFG_DB_HOSTS "db_hosts"
-
-#define PRM_NAME_RESET_TR_PARSER "reset_tr_parser_interval"
-
-#define PRM_NAME_IO_BACKUP_NBUFFERS "backup_buffer_pages"
-
-#define PRM_NAME_IO_BACKUP_MAX_VOLUME_SIZE "backup_volume_max_size_bytes"
-
-#define PRM_NAME_IO_BACKUP_SLEEP_MSECS "backup_sleep_msecs"
-
-#define PRM_NAME_MAX_PAGES_IN_TEMP_FILE_CACHE "max_pages_in_temp_file_cache"
-
-#define PRM_NAME_MAX_ENTRIES_IN_TEMP_FILE_CACHE "max_entries_in_temp_file_cache"
-
-#define PRM_NAME_PTHREAD_SCOPE_PROCESS "pthread_scope_process"
-
-#define PRM_NAME_TEMP_MEM_BUFFER_PAGES "temp_file_memory_size_in_pages"
-
-#define PRM_NAME_INDEX_SCAN_KEY_BUFFER_PAGES "index_scan_key_buffer_pages"
-
-#define PRM_NAME_INDEX_SCAN_KEY_BUFFER_SIZE "index_scan_key_buffer_size"
-
-#define PRM_NAME_DONT_REUSE_HEAP_FILE "dont_reuse_heap_file"
-
-#define PRM_NAME_INSERT_MODE "insert_execution_mode"
-
-#define PRM_NAME_LK_MAX_SCANID_BIT "max_index_scan_count"
-
-#define PRM_NAME_HOSTVAR_LATE_BINDING "hostvar_late_binding"
-
-#define PRM_NAME_HOSTVAR_PEEKING "hostvar_peeking"
-
-#define PRM_NAME_DEFAULT_HISTOGRAM_BUCKET_COUNT "default_histogram_bucket_count"
-
-#define PRM_NAME_UPDATE_STATISTICS_UPDATE_HISTOGRAM "update_statistics_update_histogram"
-
-#define PRM_NAME_ENABLE_HISTO "communication_histogram"
-
-#define PRM_NAME_MUTEX_BUSY_WAITING_CNT "mutex_busy_waiting_cnt"
-
-#define PRM_NAME_PB_NUM_LRU_CHAINS "num_LRU_chains"
-
-#define PRM_NAME_PAGE_BG_FLUSH_INTERVAL_MSECS "page_flush_interval_in_msecs"
-
-#define PRM_NAME_PAGE_BG_FLUSH_INTERVAL "page_flush_interval"
-
-#define PRM_NAME_ADAPTIVE_FLUSH_CONTROL "adaptive_flush_control"
-
-#define PRM_NAME_MAX_FLUSH_PAGES_PER_SECOND "max_flush_pages_per_second"
-
-#define PRM_NAME_MAX_FLUSH_SIZE_PER_SECOND "max_flush_size_per_second"
-
-#define PRM_NAME_PB_SYNC_ON_NFLUSH "sync_on_nflush"
-
-#define PRM_NAME_PB_SYNC_ON_FLUSH_SIZE "sync_on_flush_size"
-
-#define PRM_NAME_PB_DEBUG_PAGE_VALIDATION_LEVEL "page_validation_level"
-
-#define PRM_NAME_ORACLE_STYLE_OUTERJOIN "oracle_style_outerjoin"
-
-#define PRM_NAME_COMPAT_MODE "compat_mode"
-
-#define PRM_NAME_ANSI_QUOTES "ansi_quotes"
-
-#define PRM_NAME_DEFAULT_WEEK_FORMAT "default_week_format"
-
-#define PRM_NAME_TEST_MODE "test_mode"
-
-#define PRM_NAME_ONLY_FULL_GROUP_BY "only_full_group_by"
-
-#define PRM_NAME_PIPES_AS_CONCAT "pipes_as_concat"
-
-#define PRM_NAME_MYSQL_TRIGGER_CORRELATION_NAMES "mysql_trigger_correlation_names"
-
-#define PRM_NAME_REQUIRE_LIKE_ESCAPE_CHARACTER "require_like_escape_character"
-
-#define PRM_NAME_NO_BACKSLASH_ESCAPES "no_backslash_escapes"
-
-#define PRM_NAME_GROUP_CONCAT_MAX_LEN "group_concat_max_len"
-
-#define PRM_NAME_STRING_MAX_SIZE_BYTES "string_max_size_bytes"
-
-#define PRM_NAME_ADD_COLUMN_UPDATE_HARD_DEFAULT "add_column_update_hard_default"
-
-#define PRM_NAME_RETURN_NULL_ON_FUNCTION_ERRORS "return_null_on_function_errors"
-
-#define PRM_NAME_PLUS_AS_CONCAT "plus_as_concat"
-
-#define PRM_NAME_ALTER_TABLE_CHANGE_TYPE_STRICT "alter_table_change_type_strict"
-
-#define PRM_NAME_COMPACTDB_PAGE_RECLAIM_ONLY "compactdb_page_reclaim_only"
-
-#define PRM_NAME_LIKE_TERM_SELECTIVITY "like_term_selectivity"
-
-#define PRM_NAME_MAX_OUTER_CARD_OF_IDXJOIN "max_outer_card_of_idxjoin"
-
-#define PRM_NAME_ORACLE_STYLE_EMPTY_STRING "oracle_style_empty_string"
-
-#define PRM_NAME_SUPPRESS_FSYNC "suppress_fsync"
-
-#define PRM_NAME_CALL_STACK_DUMP_ON_ERROR "call_stack_dump_on_error"
-
-#define PRM_NAME_CALL_STACK_DUMP_ACTIVATION "call_stack_dump_activation_list"
-
-#define PRM_NAME_CALL_STACK_DUMP_DEACTIVATION "call_stack_dump_deactivation_list"
-
-#define PRM_NAME_COMPAT_NUMERIC_DIVISION_SCALE "compat_numeric_division_scale"
-
-#define PRM_NAME_DBFILES_PROTECT "dbfiles_protect"
-
-#define PRM_NAME_AUTO_RESTART_SERVER "auto_restart_server"
-
-#define PRM_NAME_XASL_CACHE_MAX_ENTRIES "max_plan_cache_entries"
-#define PRM_NAME_XASL_CACHE_MAX_CLONES "max_plan_cache_clones"
-#define PRM_NAME_XASL_CACHE_TIMEOUT "plan_cache_timeout"
-#define PRM_NAME_XASL_CACHE_LOGGING "plan_cache_logging"
-
-#define PRM_NAME_FILTER_PRED_MAX_CACHE_ENTRIES "max_filter_pred_cache_entries"
-#define PRM_NAME_FILTER_PRED_MAX_CACHE_CLONES "max_filter_pred_cache_clones"
-
-#define PRM_NAME_LIST_QUERY_CACHE_MODE "query_cache_mode"
-
-#define PRM_NAME_LIST_MAX_QUERY_CACHE_ENTRIES "max_query_cache_entries"
-
-#define PRM_NAME_LIST_MAX_QUERY_CACHE_PAGES "query_cache_size_in_pages"
-
-#define PRM_NAME_USE_ORDERBY_SORT_LIMIT  "use_orderby_sort_limit"
-
-#define PRM_NAME_REPLICATION_MODE "replication"
-
-#define PRM_NAME_HA_MODE "ha_mode"
-
-#define PRM_NAME_HA_MODE_FOR_SA_UTILS_ONLY "ha_mode_for_sa_utils_only"
-
-#define PRM_NAME_HA_SERVER_STATE "ha_server_state"
-
-#define PRM_NAME_HA_LOG_APPLIER_STATE "ha_log_applier_state"
-
-#define PRM_NAME_HA_NODE_LIST "ha_node_list"
-
-#define PRM_NAME_HA_REPLICA_LIST "ha_replica_list"
-
-#define PRM_NAME_HA_DB_LIST "ha_db_list"
-
-#define PRM_NAME_HA_COPY_LOG_BASE "ha_copy_log_base"
-
-#define PRM_NAME_HA_COPY_SYNC_MODE "ha_copy_sync_mode"
-
-#define PRM_NAME_HA_APPLY_MAX_MEM_SIZE "ha_apply_max_mem_size"
-
-#define PRM_NAME_HA_PORT_ID "ha_port_id"
-
-#define PRM_NAME_HA_INIT_TIMER_IN_MSECS "ha_init_timer_in_msec"
-
-#define PRM_NAME_HA_HEARTBEAT_INTERVAL_IN_MSECS "ha_heartbeat_interval_in_msecs"
-
-#define PRM_NAME_HA_CALC_SCORE_INTERVAL_IN_MSECS "ha_calc_score_interval_in_msecs"
-
-#define PRM_NAME_HA_FAILOVER_WAIT_TIME_IN_MSECS "ha_failover_wait_time_in_msecs"
-
-#define PRM_NAME_HA_PROCESS_START_CONFIRM_INTERVAL_IN_MSECS "ha_process_start_confirm_interval_in_msecs"
-
-#define PRM_NAME_HA_PROCESS_DEREG_CONFIRM_INTERVAL_IN_MSECS "ha_process_dereg_confirm_interval_in_msecs"
-
-#define PRM_NAME_HA_MAX_PROCESS_START_CONFIRM "ha_max_process_start_confirm"
-
-#define PRM_NAME_HA_MAX_PROCESS_DEREG_CONFIRM "ha_max_process_dereg_confirm"
-
-#define PRM_NAME_HA_UNACCEPTABLE_PROC_RESTART_TIMEDIFF "ha_unacceptable_proc_restart_timediff"
-
-#define PRM_NAME_HA_CHANGEMODE_INTERVAL_IN_MSEC "ha_changemode_interval_in_msecs"
-
-#define PRM_NAME_HA_MAX_HEARTBEAT_GAP "ha_max_heartbeat_gap"
-
-#define PRM_NAME_HA_PING_HOSTS "ha_ping_hosts"
-
-#define PRM_NAME_HA_TCP_PING_HOSTS "ha_tcp_ping_hosts"
-
-#define PRM_NAME_HA_PING_TIMEOUT "ha_ping_timeout"
-
-#define PRM_NAME_HA_APPLYLOGDB_RETRY_ERROR_LIST "ha_applylogdb_retry_error_list"
-
-#define PRM_NAME_HA_APPLYLOGDB_IGNORE_ERROR_LIST "ha_applylogdb_ignore_error_list"
-
-#define PRM_NAME_HA_APPLYLOGDB_LOG_WAIT_TIME_IN_SECS "ha_applylogdb_log_wait_time_in_secs"
-
-#define PRM_NAME_HA_SQL_LOGGING "ha_enable_sql_logging"
-
-#define PRM_NAME_HA_SQL_LOG_MAX_SIZE_IN_MB "ha_sql_log_max_size_in_mbytes"
-
-#define PRM_NAME_HA_SQL_LOG_PATH "ha_sql_log_path"
-
-#define PRM_NAME_HA_SQL_LOG_MAX_COUNT "ha_sql_log_max_count"
-
-#define PRM_NAME_RECOVERY_REDO_MINIMUM_JOB_COUNT "recovery_redo_minimum_job_count"
-#define PRM_NAME_RECOVERY_REDO_JOB_PERIOD_IN_SECS "recovery_redo_job_period_in_secs"
-
-#define PRM_NAME_HA_COPY_LOG_MAX_ARCHIVES "ha_copy_log_max_archives"
-
-#define PRM_NAME_HA_COPY_LOG_TIMEOUT "ha_copy_log_timeout"
-
-#define PRM_NAME_HA_REPLICA_DELAY "ha_replica_delay"
-
-#define PRM_NAME_HA_REPLICA_TIME_BOUND "ha_replica_time_bound"
-
-#define PRM_NAME_HA_DELAY_LIMIT "ha_delay_limit"
-
-#define PRM_NAME_HA_DELAY_LIMIT_DELTA "ha_delay_limit_delta"
-
-#define PRM_NAME_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS "ha_applylogdb_max_commit_interval_in_msecs"
-
-#define PRM_NAME_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL "ha_applylogdb_max_commit_interval"
-
-#define PRM_NAME_HA_CHECK_DISK_FAILURE_INTERVAL_IN_SECS "ha_check_disk_failure_interval"
-
-#define PRM_NAME_JAVA_STORED_PROCEDURE "java_stored_procedure"
-#define PRM_NAME_STORED_PROCEDURE "stored_procedure"
-
-#define PRM_NAME_JAVA_STORED_PROCEDURE_PORT "java_stored_procedure_port"
-#define PRM_NAME_STORED_PROCEDURE_PORT "stored_procedure_port"
-
-#define PRM_NAME_JAVA_STORED_PROCEDURE_JVM_OPTIONS "java_stored_procedure_jvm_options"
-#define PRM_NAME_STORED_PROCEDURE_JVM_OPTIONS "stored_procedure_vm_options"
-
-#define PRM_NAME_JAVA_STORED_PROCEDURE_DEBUG "java_stored_procedure_debug"
-#define PRM_NAME_STORED_PROCEDURE_DEBUG "stored_procedure_debug"
-
-#define PRM_NAME_JAVA_STORED_PROCEDURE_UDS "java_stored_procedure_uds"
-#define PRM_NAME_STORED_PROCEDURE_UDS "stored_procedure_uds"
-
-#define PRM_NAME_ALLOW_TRUNCATED_STRING "allow_truncated_string"
-
-#define PRM_NAME_COMPAT_PRIMARY_KEY "compat_primary_key"
-
-#define PRM_NAME_INTL_MBS_SUPPORT "intl_mbs_support"
-
-#define PRM_NAME_LOG_HEADER_FLUSH_INTERVAL "log_header_flush_interval_in_secs"
-
-#define PRM_NAME_LOG_ASYNC_COMMIT "async_commit"
-
-#define PRM_NAME_LOG_GROUP_COMMIT_INTERVAL_MSECS "group_commit_interval_in_msecs"
-
-#define PRM_NAME_LOG_BG_FLUSH_INTERVAL_MSECS "log_flush_interval_in_msecs"
-
-#define PRM_NAME_LOG_BG_FLUSH_NUM_PAGES "log_flush_every_npages"
-
-#define PRM_NAME_LOG_COMPRESS "log_compress"
-
-#define PRM_NAME_BLOCK_NOWHERE_STATEMENT "block_nowhere_statement"
-
-#define PRM_NAME_BLOCK_DDL_STATEMENT "block_ddl_statement"
-
-#define PRM_NAME_SINGLE_BYTE_COMPARE "single_byte_compare"
-
-#define PRM_NAME_CSQL_HISTORY_NUM "csql_history_num"
-
-#define PRM_NAME_LOG_TRACE_DEBUG "log_trace_debug"
-
-#define PRM_NAME_DL_FORK "dl_fork"
-
-#define PRM_NAME_ER_PRODUCTION_MODE "error_log_production_mode"
-
-#define PRM_NAME_ER_STOP_ON_ERROR "stop_on_error"
-
-#define PRM_NAME_TCP_RCVBUF_SIZE "tcp_rcvbuf_size"
-
-#define PRM_NAME_TCP_SNDBUF_SIZE "tcp_sndbuf_size"
-
-#define PRM_NAME_TCP_NODELAY "tcp_nodelay"
-
-#define PRM_NAME_TCP_KEEPALIVE "tcp_keepalive"
-
-#define PRM_NAME_CSQL_SINGLE_LINE_MODE "csql_single_line_mode"
-
-#define PRM_NAME_XASL_DEBUG_DUMP "xasl_debug_dump"
-
-#define PRM_NAME_LOG_MAX_ARCHIVES "log_max_archives"
-
-#define PRM_NAME_FORCE_REMOVE_LOG_ARCHIVES "force_remove_log_archives"
-
-#define PRM_NAME_REMOVE_LOG_ARCHIVES_INTERVAL "remove_log_archive_interval_in_secs"
-
-#define PRM_NAME_LOG_NO_LOGGING "no_logging"
-
-#define PRM_NAME_UNLOADDB_IGNORE_ERROR "unload_ignore_error"
-
-#define PRM_NAME_UNLOADDB_LOCK_TIMEOUT "unload_lock_timeout"
-
-#define PRM_NAME_LOADDB_FLUSH_INTERVAL "load_flush_interval"
-
-#define PRM_NAME_IO_TEMP_VOLUME_PATH "temp_volume_path"
-
-#define PRM_NAME_TDE_KEYS_FILE_PATH "tde_keys_file_path"
-
-#define PRM_NAME_IO_VOLUME_EXT_PATH "volume_extension_path"
-
-#define PRM_NAME_UNIQUE_ERROR_KEY_VALUE "print_key_value_on_unique_error"
-
-#define PRM_NAME_USE_SYSTEM_MALLOC "use_system_malloc"
-
-#define PRM_NAME_EVENT_HANDLER "event_handler"
-
-#define PRM_NAME_EVENT_ACTIVATION "event_activation_list"
-
-#define PRM_NAME_READ_ONLY_MODE "read_only"
-
-#define PRM_NAME_MNT_WAITING_THREAD "monitor_waiting_thread"
-
-#define PRM_NAME_MNT_STATS_THRESHOLD "monitor_stats_threshold"
-
-#define PRM_NAME_SERVICE_SERVICE_LIST "service::service"
-
-#define PRM_NAME_SERVICE_SERVER_LIST "service::server"
-
-#define PRM_NAME_SESSION_STATE_TIMEOUT "session_state_timeout"
-
-#define PRM_NAME_MULTI_RANGE_OPT_LIMIT "multi_range_optimization_limit"
-
-#define PRM_NAME_ACCESS_IP_CONTROL "access_ip_control"
-
-#define PRM_NAME_ACCESS_IP_CONTROL_FILE "access_ip_control_file"
-
-#define PRM_NAME_DB_VOLUME_SIZE "db_volume_size"
-
-#define PRM_NAME_LOG_VOLUME_SIZE "log_volume_size"
-
-#define PRM_NAME_INTL_NUMBER_LANG "intl_number_lang"
-
-#define PRM_NAME_INTL_DATE_LANG "intl_date_lang"
-
-#define PRM_NAME_UNICODE_INPUT_NORMALIZATION "unicode_input_normalization"
-
-#define PRM_NAME_UNICODE_OUTPUT_NORMALIZATION "unicode_output_normalization"
-
-#define PRM_NAME_INTL_CHECK_INPUT_STRING "intl_check_input_string"
-
-#define PRM_NAME_CHECK_PEER_ALIVE "check_peer_alive"
-
-#define PRM_NAME_SQL_TRACE_EXECUTION_PLAN "sql_trace_execution_plan"
-
-#define PRM_NAME_SQL_TRACE_SLOW_MSECS "sql_trace_slow_msecs"
-
-#define PRM_NAME_SQL_TRACE_SLOW "sql_trace_slow"
-
-
-#define PRM_NAME_LOG_TRACE_FLUSH_TIME "log_trace_flush_time"
-
-#define PRM_NAME_INTL_COLLATION "intl_collation"
-
-#define PRM_NAME_GENERIC_VOL_PREALLOC_SIZE "generic_vol_prealloc_size"
-
-#define PRM_NAME_SORT_LIMIT_MAX_COUNT "sort_limit_max_count"
-
-#define PRM_NAME_SQL_TRACE_IOREADS "sql_trace_ioread_pages"
-
-/* For query profile. Internal use only. */
-#define PRM_NAME_QUERY_TRACE "query_trace"
-#define PRM_NAME_QUERY_TRACE_FORMAT "query_trace_format"
-
-#define PRM_NAME_MAX_RECURSION_SQL_DEPTH "max_recursion_sql_depth"
-
-#define PRM_NAME_UPDATE_USE_ATTRIBUTE_REFERENCES "update_use_attribute_references"
-
-#define PRM_NAME_PB_AOUT_RATIO "data_aout_ratio"
-
-#define PRM_NAME_MAX_AGG_HASH_SIZE "max_agg_hash_size"
-#define PRM_NAME_AGG_HASH_RESPECT_ORDER "agg_hash_respect_order"
-
-#define PRM_NAME_USE_BTREE_FENCE_KEY "use_btree_fence_key"
-
-#define PRM_NAME_OPTIMIZER_ENABLE_MERGE_JOIN "optimizer_enable_merge_join"
-#define PRM_NAME_MAX_HASH_LIST_SCAN_SIZE "max_hash_list_scan_size"
-#define PRM_NAME_MAX_CONNECT_BY_DFS_SIZE "max_connect_by_dfs_size"
-#define PRM_NAME_OPTIMIZER_RESERVE_03 "optimizer_reserve_03"
-#define PRM_NAME_OPTIMIZER_RESERVE_04 "optimizer_reserve_04"
-#define PRM_NAME_OPTIMIZER_RESERVE_05 "optimizer_reserve_05"
-#define PRM_NAME_OPTIMIZER_RESERVE_06 "optimizer_reserve_06"
-#define PRM_NAME_OPTIMIZER_RESERVE_07 "optimizer_reserve_07"
-#define PRM_NAME_OPTIMIZER_RESERVE_08 "optimizer_reserve_08"
-#define PRM_NAME_OPTIMIZER_RESERVE_09 "optimizer_reserve_09"
-#define PRM_NAME_OPTIMIZER_RESERVE_10 "optimizer_reserve_10"
-#define PRM_NAME_OPTIMIZER_RESERVE_11 "optimizer_reserve_11"
-#define PRM_NAME_OPTIMIZER_RESERVE_12 "optimizer_reserve_12"
-#define PRM_NAME_OPTIMIZER_RESERVE_13 "optimizer_reserve_13"
-#define PRM_NAME_OPTIMIZER_RESERVE_14 "optimizer_reserve_14"
-#define PRM_NAME_OPTIMIZER_RESERVE_15 "optimizer_reserve_15"
-#define PRM_NAME_OPTIMIZER_RESERVE_16 "optimizer_reserve_16"
-#define PRM_NAME_OPTIMIZER_RESERVE_17 "optimizer_reserve_17"
-#define PRM_NAME_OPTIMIZER_RESERVE_18 "optimizer_reserve_18"
-#define PRM_NAME_OPTIMIZER_RESERVE_19 "optimizer_reserve_19"
-#define PRM_NAME_OPTIMIZER_RESERVE_20 "optimizer_reserve_20"
-
-#define PRM_NAME_HA_REPL_ENABLE_SERVER_SIDE_UPDATE "ha_repl_enable_server_side_update"
-#define PRM_NAME_PB_LRU_HOT_RATIO "lru_hot_ratio"
-#define PRM_NAME_PB_LRU_BUFFER_RATIO "lru_buffer_ratio"
-
-#define PRM_NAME_VACUUM_MASTER_WAKEUP_INTERVAL "vacuum_master_interval_in_msecs"
-
-#define PRM_NAME_VACUUM_LOG_BLOCK_PAGES "vacuum_log_block_pages"
-#define PRM_NAME_VACUUM_WORKER_COUNT "vacuum_worker_count"
-
-#define PRM_NAME_DISABLE_VACUUM "vacuum_disable"
-
-#define PRM_NAME_SA_MODE_AUTO_VACUUM "sa_mode_auto_vacuum"
-
-#define PRM_NAME_ER_LOG_VACUUM "er_log_vacuum"
-
-#define PRM_NAME_LOG_BTREE_OPS "log_btree_operations"
-
-#define PRM_NAME_OBJECT_PRINT_FORMAT_OID "print_object_as_oid"
-
-#define PRM_NAME_TIMEZONE "timezone"
-#define PRM_NAME_SERVER_TIMEZONE "server_timezone"
-#define PRM_NAME_TZ_LEAP_SECOND_SUPPORT "tz_leap_second_support"
-
-#define PRM_NAME_OPTIMIZER_ENABLE_AGGREGATE_OPTIMIZATION "optimizer_enable_aggregate_optimization"
-
-#define PRM_NAME_VACUUM_PREFETCH_LOG_NBUFFERS "vacuum_prefetch_log_pages"
-#define PRM_NAME_VACUUM_PREFETCH_LOG_BUFFER_SIZE "vacuum_prefetch_log_buffer_size"
-#define PRM_NAME_VACUUM_PREFETCH_LOG_MODE "vacuum_prefetch_log_mode"
-
-#define PRM_NAME_PB_NEIGHBOR_FLUSH_NONDIRTY "data_buffer_neighbor_flush_nondirty"
-#define PRM_NAME_PB_NEIGHBOR_FLUSH_PAGES "data_buffer_neighbor_flush_pages"
-
-#define PRM_NAME_FAULT_INJECTION_IDS "fault_injection_ids"
-#define PRM_NAME_FAULT_INJECTION_TEST "fault_injection_test"
-#define PRM_NAME_FAULT_INJECTION_ACTION_PREFER_ABORT_TO_EXIT "fault_injection_action_prefer_abort_to_exit"
-
-#define PRM_NAME_HA_REPL_FILTER_TYPE "ha_repl_filter_type"
-#define PRM_NAME_HA_REPL_FILTER_FILE "ha_repl_filter_file"
-
-#define PRM_NAME_COMPENSATE_DEBUG "compensate_debug"
-#define PRM_NAME_POSTPONE_DEBUG "postpone_debug"
-
-#define PRM_NAME_CLIENT_CLASS_CACHE_DEBUG "client_class_cache_debug"
-
-#define PRM_NAME_EXAMINE_CLIENT_CACHED_LOCKS "examine_client_cached_locks"
-
-#define PRM_NAME_PB_SEQUENTIAL_VICTIM_FLUSH "data_buffer_sequential_victim_flush"
-
-#define PRM_NAME_LOG_UNIQUE_STATS "log_unique_stats"
-
-#define PRM_NAME_LOGPB_LOGGING_DEBUG "logpb_logging_debug"
-
-#define PRM_NAME_FORCE_RESTART_TO_SKIP_RECOVERY "force_restart_to_skip_recovery"
-
-#define PRM_NAME_ENABLE_STRING_COMPRESSION "enable_string_compression"
-
-#define PRM_NAME_XASL_CACHE_TIME_THRESHOLD_IN_MINUTES "xasl_cache_time_threshold_in_minutes"
-
-#define PRM_NAME_EXTENDED_STATISTICS_ACTIVATION "extended_statistics_activation"
-
-#define PRM_NAME_DISK_LOGGING "disk_logging_debug"
-#define PRM_NAME_FILE_LOGGING "file_logging_debug"
-
-#define PRM_NAME_PB_NUM_PRIVATE_CHAINS "num_private_chains"
-#define PRM_NAME_PB_MONITOR_LOCKS "pgbuf_monitor_locks"
-#define PRM_NAME_PB_MAX_DEPTH_OF_SEARCHING_FOR_VICTIMS_IN_LRU_LIST "max_depth_of_searching_for_victims_in_lru_list"
-
-#define PRM_NAME_CTE_MAX_RECURSIONS "cte_max_recursions"
-
-#define PRM_NAME_DWB_SIZE "double_write_buffer_size"
-#define PRM_NAME_DWB_BLOCKS "double_write_buffer_blocks"
-#define PRM_NAME_ENABLE_DWB_FLUSH_THREAD "double_write_buffer_enable_flush_thread"
-#define PRM_NAME_DWB_LOGGING "double_write_buffer_logging"
-
-#define PRM_NAME_JSON_LOG_ALLOCATIONS "json_log_allocations"
-#define PRM_NAME_JSON_MAX_ARRAY_IDX "json_max_array_idx"
-
-#define PRM_NAME_CONNECTION_LOGGING "connection_logging"
-
-#define PRM_NAME_THREAD_LOGGING_FLAG "thread_logging_flag"
-
-#define PRM_NAME_LOG_QUERY_LISTS "log_query_lists"
-
-#define PRM_NAME_THREAD_CONNECTION_POOLING            "thread_connection_pooling"
-#define PRM_NAME_THREAD_CONNECTION_TIMEOUT_SECONDS    "thread_connection_timeout_seconds"
-#define PRM_NAME_THREAD_WORKER_POOLING                "thread_worker_pooling"
-#define PRM_NAME_THREAD_WORKER_TIMEOUT_SECONDS        "thread_worker_timeout_seconds"
-
-#define PRM_NAME_DATA_FILE_ADVISE "data_file_os_advise"
-
-#define PRM_NAME_DEBUG_LOG_ARCHIVES "debug_log_archives"
-#define PRM_NAME_DEBUG_ES "debug_external_storage"
-#define PRM_NAME_DEBUG_BESTSPACE "debug_heap_bestspace"
-#define PRM_NAME_DEBUG_LOG_WRITER "debug_log_writer"
-#define PRM_NAME_DEBUG_AUTOCOMMIT "debug_autocommit"
-#define PRM_NAME_DEBUG_REPLICATION_DATA "debug_replication_data"
-#define PRM_NAME_TRACK_REQUESTS "track_client_requests"
-#define PRM_NAME_LOG_PGBUF_VICTIM_FLUSH "log_pgbuf_victim_flush"
-#define PRM_NAME_LOG_CHKPT_DETAILED "detailed_checkpoint_logging"
-#define PRM_NAME_IB_TASK_MEMSIZE "index_load_task_memsize"
-#define PRM_NAME_STATS_ON "stats_on"
-#define PRM_NAME_LOADDB_WORKER_COUNT "loaddb_worker_count"
-#define PRM_NAME_PERF_TEST_MODE "perf_test_mode"
-#define PRM_NAME_REPR_CACHE_LOG "er_log_repr_cache"
-#define PRM_NAME_ENABLE_NEW_LFHASH "new_lfhash"
-#define PRM_NAME_HEAP_INFO_CACHE_LOGGING "heap_info_cache_logging"
-#define PRM_NAME_TDE_DEFAULT_ALGORITHM "tde_default_algorithm"
-#define PRM_NAME_ER_LOG_TDE "er_log_tde"
-
-#define PRM_NAME_GENERAL_RESERVE_01 "general_reserve_01"
-
-#define PRM_NAME_TB_DEFAULT_REUSE_OID "create_table_reuseoid"
-
-#define PRM_NAME_USE_STAT_ESTIMATION "use_stat_estimation"
-#define PRM_NAME_IGNORE_TRAILING_SPACE "ignore_trailing_space"
-
-#define PRM_NAME_DDL_AUDIT_LOG "ddl_audit_log"
-#define PRM_NAME_DDL_AUDIT_LOG_SIZE "ddl_audit_log_size"
-
-#define PRM_NAME_SUPPLEMENTAL_LOG "supplemental_log"
-#define PRM_NAME_CDC_LOGGING_DEBUG "cdc_logging_debug"
-
-#define PRM_NAME_RECOVERY_PROGRESS_LOGGING_INTERVAL "recovery_progress_logging_interval"
-#define PRM_NAME_FIRST_LOG_PAGEID "first_log_pageid"
-
-#define PRM_NAME_THREAD_CORE_COUNT "thread_core_count"
-
-#define PRM_NAME_FLASHBACK_TIMEOUT "flashback_timeout"
-#define PRM_NAME_FLASHBACK_MAX_TRANSACTION "flashback_max_transaction"
-#define PRM_NAME_FLASHBACK_WIN_SIZE "flashback_win_size"
-#define PRM_NAME_USE_USER_HOSTS "use_user_hosts"
-
-#define PRM_NAME_QMGR_MAX_QUERY_PER_TRAN "max_query_per_tran"
-
-#define PRM_NAME_REGEXP_ENGINE "regexp_engine"
-
-#define PRM_NAME_ORACLE_COMPAT_NUMBER_BEHAVIOR "oracle_compat_number_behavior"
-
-#define PRM_NAME_PL_TRANSACTION_CONTROL "pl_transaction_control"
-
-#define PRM_NAME_PAGE_LATCH_TIMEOUT_IN_MSECS "page_latch_timeout_in_msecs"
-
 #define PRM_VALUE_DEFAULT "DEFAULT"
 #define PRM_VALUE_MAX "MAX"
 #define PRM_VALUE_MIN "MIN"
-
-#define PRM_NAME_STATDUMP_FORCE_ADD_INT_MAX "statdump_force_add_int_max"
-
-#define PRM_NAME_VACUUM_OVFP_CHECK_DURATION  "vacuum_ovfp_check_duration"
-#define PRM_NAME_VACUUM_OVFP_CHECK_THRESHOLD "vacuum_ovfp_check_threshold"
-
-#define PRM_NAME_DEDUPLICATE_KEY_LEVEL     "deduplicate_key_level"
-
-#define PRM_NAME_MAX_SUBQUERY_CACHE_SIZE    "max_subquery_cache_size"
-
-#define PRM_NAME_ORACLE_STYLE_DIVIDE "oracle_style_divide"
-
-#define PRM_NAME_ENABLE_MEMORY_MONITORING "enable_memory_monitoring"
-
-#define PRM_NAME_STORED_PROCEDURE_DUMP_ICODE "stored_procedure_dump_icode"
-
-#define PRM_NAME_STORED_PROCEDURE_RETURN_NUMERIC_SIZE "stored_procedure_return_numeric_size"
-
-#define PRM_NAME_DBLINK_AUTO_COMMIT "dblink_auto_commit"
-
-#define PRM_NAME_ENABLE_JVM_HEAP_DUMP "enable_jvm_heap_dump"
-
-#define PRM_NAME_PARALLELISM "parallelism"
-#define PRM_NAME_MAX_PARALLEL_WORKERS "max_parallel_workers"
-#define PRM_NAME_PARALLEL_SCAN_PAGE_THRESHOLD "parallel_scan_page_threshold"
-#define PRM_NAME_PARALLEL_INDEX_SCAN_PAGE_THRESHOLD "parallel_index_scan_page_threshold"
-#define PRM_NAME_PARALLEL_HASH_JOIN_PAGE_THRESHOLD "parallel_hash_join_page_threshold"
-#define PRM_NAME_PARALLEL_SORT_PAGE_THRESHOLD "parallel_sort_page_threshold"
-#define PRM_NAME_INDEX_BUILD_BUFFER_SIZE "index_build_buffer_size"
-#define PRM_NAME_INDEX_BUILD_PARALLELISM "index_build_parallelism"
-#define PRM_NAME_PARALLEL_INDEX_BUILD_PAGE_THRESHOLD "parallel_index_build_page_threshold"
-#define PRM_NAME_PARALLEL_MERGE_JOIN "parallel_merge_join"
-#define PRM_NAME_INDEX_SORT_METHOD "index_sort_method"
-#define PRM_NAME_INDEX_BUILD_MERGE_FANIN "index_build_merge_fanin"
-
-#define PRM_NAME_TCP_KEEPALIVE_IDLE "tcp_keepalive_idle"
-#define PRM_NAME_TCP_KEEPALIVE_INTERVAL "tcp_keepalive_interval"
-#define PRM_NAME_TCP_KEEPALIVE_COUNT "tcp_keepalive_count"
-
-#define PRM_NAME_MAX_REQUEST_WORKER "max_request_worker"
-#define PRM_NAME_MAX_REQUEST_CONCURRENCY "max_request_concurrency"
-
-#define PRM_NAME_CSS_MAX_CONNECTION_WORKER "max_connection_worker"
-#define PRM_NAME_CSS_MIN_CONNECTION_WORKER "min_connection_worker"
-
-#define PRM_NAME_CSS_AUTO_SCALING_WINDOW_SIZE "auto_scaling_window_size"
-
-#define PRM_NAME_CSS_RECV_BUDGET_PER_CONNECTION "recv_budget_per_connection"
-#define PRM_NAME_CSS_SEND_BUDGET_PER_CONNECTION "send_budget_per_connection"
-#define PRM_NAME_CSS_SEND_QUEUE_ROOM_WAIT_MSECS "send_queue_room_wait_msecs"
-
-#define PRM_NAME_MEMOIZE_MEMORY_LIMIT "memoize_memory_limit"
-
-#define PRM_NAME_LOG_POSTPONE_CACHE_SIZE "postpone_cache_size"
-
-#define PRM_NAME_HARDWARE_AFFINITY "hardware_affinity"
-
-#define PRM_NAME_BESTSPACE_SHARD_COUNT "bestspace_shard_count"
-#define PRM_NAME_BESTSPACE_DISTRIBUTED_INSERT "bestspace_distributed_insert"
-#define PRM_NAME_BESTSPACE_CACHE_COUNT "bestspace_cache_count"
-
-#define PRM_NAME_ENABLE_LAZY_PREDICATE_READ "enable_lazy_predicate_read"
-
-#define PRM_NAME_STATISTICS_SAMPLING_THRESHOLD_PAGES "statistics_sampling_threshold_pages"
-
-#define PRM_NAME_STATISTICS_SAMPLE_PAGES "statistics_sample_pages"
-
-#define PRM_NAME_PLAN_CACHE_BIND_SENSITIVITY "plan_cache_bind_sensitivity"
-
-#define PRM_NAME_COST_SEQ_PAGE "cost_seq_page"
-#define PRM_NAME_COST_RANDOM_PAGE "cost_random_page"
-#define PRM_NAME_COST_CPU_TUPLES_PER_PAGE "cost_cpu_tuples_per_page"
-#define PRM_NAME_COST_EFFECTIVE_CACHE_PAGES "cost_effective_cache_pages"
-#define PRM_NAME_COST_HEAP_FETCH_PER_OID "cost_heap_fetch_per_oid"
-#define PRM_NAME_MVCC_REEVALUATE_AT_FORCE "mvcc_reevaluate_at_force"
-#define PRM_NAME_PLAN_CACHE_BIND_VARIANTS "plan_cache_bind_variants"
-#define PRM_NAME_ROW_SNAPSHOT_MAX_ROWS "row_snapshot_max_rows"
-
-#define PRM_NAME_ALLOW_LOGIN_METHOD_ON_BROKER "allow_login_method_on_broker"
-
-#define PRM_NAME_HASH_JOIN_RUNTIME_FILTER "hash_join_runtime_filter"
-
-#define PRM_NAME_INDEX_BUILD_PARALLEL_LEAF "index_build_parallel_leaf"
-/* eager receive: the transaction thread waits on its socket for the next request */
-#define PRM_NAME_CSS_EAGER_RECEIVE_WINDOW_IN_MSECS "eager_receive_window_in_msecs"
-#define PRM_NAME_PLAN_CACHE_BIND_STATS_CHECK_INTERVAL "plan_cache_bind_stats_check_interval"
-
-#define PRM_NAME_ENABLE_ACCOUNT_POLICY "enable_account_policy"
-#define PRM_NAME_OOS_TRIGGER_THRESHOLD "oos_trigger_threshold"
-#define PRM_NAME_HA_ENABLE_REPLICATION_OPTION "ha_enable_replication_option"
-
-#define PRM_NAME_MAX_PREPARED_TRANSACTIONS "max_prepared_transactions"
-
-// #endregion
-
-#define PRM_NAME_NUMERIC_EMPTY_STRING_AS_NULL "numeric_empty_string_as_null"
 
 /*
  * Note about ERROR_LIST and INTEGER_LIST type
@@ -1114,4860 +380,121 @@ prm_default_max_connection_worker (void)
 static const SYSPRM_PARAM_VALUE NULL_SYSPRM_PARAM_VALUE = { true, {.str = NULL} };
 
 
+#define PRMV_INT(v)	{false, {.i = (v)}}
+#define PRMV_BOOL(v)	{false, {.b = (v)}}
+#define PRMV_FLOAT(v)	{false, {.f = (v)}}
+#define PRMV_BIGINT(v)	{false, {.bi = (v)}}
+#define PRMV_STR(v)	{false, {.str = (v)}}
+#define PRMV_INT_LIST(v)	{false, {.integer_list = (v)}}
+#define PRMV_NONE	NULL_SYSPRM_PARAM_VALUE
+
+/* *INDENT-OFF* */
 SYSPRM_PARAM prm_Def[] = {
-  {PRM_ID_ER_LOG_DEBUG,
-   PRM_NAME_ER_LOG_DEBUG,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-#if !defined(NDEBUG)
-   {false, {.b = true}},
-#else
-   {false, {.b = false}},
-#endif
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_BTREE_DEBUG,
-   PRM_NAME_ER_BTREE_DEBUG,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_LOG_LEVEL,
-   PRM_NAME_ER_LOG_LEVEL,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = ER_NOTIFICATION_SEVERITY}},
-   {false, {.i = ER_NOTIFICATION_SEVERITY}},
-   {false, {.i = ER_NOTIFICATION_SEVERITY}}, {false, {.i = ER_FATAL_ERROR_SEVERITY}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_LOG_WARNING,
-   PRM_NAME_ER_LOG_WARNING,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_EXIT_ASK,
-   PRM_NAME_ER_EXIT_ASK,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = ER_EXIT_DEFAULT}},
-   {false, {.i = ER_EXIT_DEFAULT}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_LOG_SIZE,
-   PRM_NAME_ER_LOG_SIZE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = (512 * 1024 * 1024) /* 512M */ }},
-   {false, {.i = (512 * 1024 * 1024)}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = (100 * 80)}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_LOG_FILE,
-   PRM_NAME_ER_LOG_FILE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = (char *) sysprm_error_log_file}},
-   {false, {.str = (char *) sysprm_error_log_file}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ACCESS_IP_CONTROL,
-   PRM_NAME_ACCESS_IP_CONTROL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ACCESS_IP_CONTROL_FILE,
-   PRM_NAME_ACCESS_IP_CONTROL_FILE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = (char *) ""}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IO_LOCKF_ENABLE,
-   PRM_NAME_IO_LOCKF_ENABLE,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SR_NBUFFERS,
-   PRM_NAME_SR_NBUFFERS,
-   (PRM_FOR_SERVER | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 128}},
-   {false, {.i = 128}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SORT_BUFFER_SIZE,
-   PRM_NAME_SORT_BUFFER_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 128}},
-   {false, {.i = 128}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_io_pages,
-   (DUP_PRM_FUNC) prm_io_pages_to_size},
-  {PRM_ID_PB_BUFFER_FLUSH_RATIO,
-   PRM_NAME_PB_BUFFER_FLUSH_RATIO,
-   (PRM_FOR_SERVER | PRM_HIDDEN | PRM_USER_CHANGE),	/* todo: why user change? */
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 0.01f}},
-   {false, {.f = 0.01f}},
-   {false, {.f = 0.95f}}, {false, {.f = 0.01f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_NBUFFERS,
-   PRM_NAME_PB_NBUFFERS,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 32768}},
-   {false, {.i = 32768}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 1024}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PAGE_BUFFER_SIZE,
-   PRM_NAME_PAGE_BUFFER_SIZE,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 32768}},
-   {false, {.i = 32768}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 1024}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_io_pages,
-   (DUP_PRM_FUNC) prm_io_pages_to_size},
-  {PRM_ID_HF_UNFILL_FACTOR,
-   PRM_NAME_HF_UNFILL_FACTOR,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 0.10f}},
-   {false, {.f = 0.10f}},
-   {false, {.f = 0.3f}}, {false, {.f = 0.0f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HF_MAX_BESTSPACE_ENTRIES,
-   PRM_NAME_HF_MAX_BESTSPACE_ENTRIES,
-   (PRM_FOR_SERVER | PRM_HIDDEN | PRM_USER_CHANGE | PRM_OBSOLETED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000000 /* 110 M */ }},
-   {false, {.i = 1000000}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BT_UNFILL_FACTOR,
-   PRM_NAME_BT_UNFILL_FACTOR,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 0.05f}},
-   {false, {.f = 0.05f}},
-   {false, {.f = 0.5f}}, {false, {.f = 0.0f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BT_OID_NBUFFERS,
-   PRM_NAME_BT_OID_NBUFFERS,
-   (PRM_FOR_SERVER | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 4.0f}},
-   {false, {.f = 4.0f}},
-   {false, {.f = 16.0f}}, {false, {.f = 0.049999f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BT_OID_BUFFER_SIZE,
-   PRM_NAME_BT_OID_BUFFER_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 4.0f}},
-   {false, {.f = 4.0f}},
-   {false, {.f = 16.0f}}, {false, {.f = 0.049999f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_io_pages,
-   (DUP_PRM_FUNC) prm_io_pages_to_size},
-  {PRM_ID_BT_INDEX_SCAN_OID_ORDER,
-   PRM_NAME_BT_INDEX_SCAN_OID_ORDER,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BOSR_MAXTMP_PAGES,
-   PRM_NAME_BOSR_MAXTMP_PAGES,	/* todo: change me */
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1 /* Infinite */ }},
-   {false, {.i = INT_MIN}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LK_TIMEOUT_MESSAGE_DUMP_LEVEL,
-   PRM_NAME_LK_TIMEOUT_MESSAGE_DUMP_LEVEL,
-   (PRM_OBSOLETED),
-   PRM_NO_TYPE,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {true, {.i = 0}},
-   {true, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LK_ESCALATION_AT,
-   PRM_NAME_LK_ESCALATION_AT,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100000}},
-   {false, {.i = 100000}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 5}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LK_ROLLBACK_ON_LOCK_ESCALATION,
-   PRM_NAME_LK_ROLLBACK_ON_LOCK_ESCALATION,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LK_TIMEOUT_SECS,
-   PRM_NAME_LK_TIMEOUT_SECS,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_DEPRECATED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1 /* Infinite */ }},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LK_TIMEOUT,
-   PRM_NAME_LK_TIMEOUT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_TIME_UNIT | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1 /* Infinite */ }},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_msec_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_msec},
-  {PRM_ID_LK_RUN_DEADLOCK_INTERVAL,
-   PRM_NAME_LK_RUN_DEADLOCK_INTERVAL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 1.0f}},
-   {false, {.f = 1.0f}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.f = 0.1f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_NBUFFERS,
-   PRM_NAME_LOG_NBUFFERS,
-   (PRM_FOR_SERVER | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 16 * ONE_K}},	/* 16k pages => 64M / 128M / 256M based on log page size */
-   {false, {.i = LOGPB_BUFFER_NPAGES_LOWER}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = LOGPB_BUFFER_NPAGES_LOWER}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_BUFFER_SIZE,
-   PRM_NAME_LOG_BUFFER_SIZE,
-   (PRM_FOR_SERVER | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 16 * ONE_K}},	/* 16k pages => 64M / 128M / 256M based on log page size */
-   {false, {.i = LOGPB_BUFFER_NPAGES_LOWER}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = LOGPB_BUFFER_NPAGES_LOWER}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_log_pages,
-   (DUP_PRM_FUNC) prm_log_pages_to_size},
-  {PRM_ID_LOG_CHECKPOINT_NPAGES,
-   PRM_NAME_LOG_CHECKPOINT_NPAGES,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100000}},
-   {false, {.i = 100000}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 10}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_CHECKPOINT_SIZE,
-   PRM_NAME_LOG_CHECKPOINT_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100000}},
-   {false, {.i = 100000}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 10}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_log_pages,
-   (DUP_PRM_FUNC) prm_log_pages_to_size},
-  {PRM_ID_LOG_CHECKPOINT_INTERVAL_SECS,
-   PRM_NAME_LOG_CHECKPOINT_INTERVAL_SECS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 360}},
-   {false, {.i = 360}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 60}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_min_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_min},
-  {PRM_ID_LOG_CHECKPOINT_INTERVAL,
-   PRM_NAME_LOG_CHECKPOINT_INTERVAL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 360}},
-   {false, {.i = 360}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 60}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_msec_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_msec},
-  {PRM_ID_LOG_CHECKPOINT_SLEEP_MSECS,
-   PRM_NAME_LOG_CHECKPOINT_SLEEP_MSECS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_BACKGROUND_ARCHIVING,
-   PRM_NAME_LOG_BACKGROUND_ARCHIVING,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_ISOLATION_LEVEL,
-   PRM_NAME_LOG_ISOLATION_LEVEL,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = TRAN_READ_COMMITTED}},
-   {false, {.i = TRAN_READ_COMMITTED}},
-   {false, {.i = TRAN_SERIALIZABLE}},
-   {false, {.i = TRAN_READ_COMMITTED}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_MEDIA_FAILURE_SUPPORT,
-   PRM_NAME_LOG_MEDIA_FAILURE_SUPPORT,
-   (PRM_OBSOLETED),
-   PRM_NO_TYPE,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {true, {.i = 0}},
-   {true, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COMMIT_ON_SHUTDOWN,
-   PRM_NAME_COMMIT_ON_SHUTDOWN,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SHUTDOWN_WAIT_TIME_IN_SECS,
-   PRM_NAME_SHUTDOWN_WAIT_TIME_IN_SECS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 600}},
-   {false, {.i = 600}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 60}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSQL_AUTO_COMMIT,
-   PRM_NAME_CSQL_AUTO_COMMIT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_SWEEP_CLEAN,
-   PRM_NAME_LOG_SWEEP_CLEAN,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_WS_HASHTABLE_SIZE,
-   PRM_NAME_WS_HASHTABLE_SIZE,
-   (PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 4096}},
-   {false, {.i = 4096}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 1024}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_WS_MEMORY_REPORT,
-   PRM_NAME_WS_MEMORY_REPORT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_GC_ENABLE,
-   PRM_NAME_GC_ENABLE,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_DEPRECATED),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_PORT_ID,
-   PRM_NAME_TCP_PORT_ID,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1523}},
-   {false, {.i = 1523}},
-   {false, {.i = USHRT_MAX}}, {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_CONNECTION_TIMEOUT,
-   PRM_NAME_TCP_CONNECTION_TIMEOUT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 5}},
-   {false, {.i = 5}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZATION_LEVEL,
-   PRM_NAME_OPTIMIZATION_LEVEL,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_QO_DUMP,
-   PRM_NAME_QO_DUMP,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSS_MAX_CLIENTS,
-   PRM_NAME_CSS_MAX_CLIENTS,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100}},
-   {false, {.i = 100}},
-   {false, {.i = CSS_MAX_CLIENT_COUNT}},
-   {false, {.i = 10}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_THREAD_STACKSIZE,
-   PRM_NAME_THREAD_STACKSIZE,
-   (PRM_FOR_SERVER | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = (1024 * 1024)}},
-   {false, {.bi = (1024 * 1024)}},
-   {false, {.bi = INT_MAX}},
-   {false, {.bi = 64 * 1024}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CFG_DB_HOSTS,
-   PRM_NAME_CFG_DB_HOSTS,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_RESET_TR_PARSER,
-   PRM_NAME_RESET_TR_PARSER,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 10}},
-   {false, {.i = 10}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IO_BACKUP_NBUFFERS,
-   PRM_NAME_IO_BACKUP_NBUFFERS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 256}},
-   {false, {.i = 256}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 256}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IO_BACKUP_MAX_VOLUME_SIZE,
-   PRM_NAME_IO_BACKUP_MAX_VOLUME_SIZE,
-   (PRM_FOR_SERVER | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 0}},
-   {false, {.bi = 0}},
-   {false, {.bi = DB_BIGINT_MAX}},
-   {false, {.bi = 1024 * 32}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IO_BACKUP_SLEEP_MSECS,
-   PRM_NAME_IO_BACKUP_SLEEP_MSECS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_PAGES_IN_TEMP_FILE_CACHE,
-   PRM_NAME_MAX_PAGES_IN_TEMP_FILE_CACHE,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000 /* pages */ }},
-   {false, {.i = 1000}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 100}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_ENTRIES_IN_TEMP_FILE_CACHE,
-   PRM_NAME_MAX_ENTRIES_IN_TEMP_FILE_CACHE,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 512}},
-   {false, {.i = 512}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 10}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PTHREAD_SCOPE_PROCESS,
-   PRM_NAME_PTHREAD_SCOPE_PROCESS,	/* AIX only */
-   (PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TEMP_MEM_BUFFER_PAGES,
-   PRM_NAME_TEMP_MEM_BUFFER_PAGES,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 4}},
-   {false, {.i = 4}},
-   {false, {.i = 20}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INDEX_SCAN_KEY_BUFFER_PAGES,
-   PRM_NAME_INDEX_SCAN_KEY_BUFFER_PAGES,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 20}},
-   {false, {.i = 20}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INDEX_SCAN_KEY_BUFFER_SIZE,
-   PRM_NAME_INDEX_SCAN_KEY_BUFFER_SIZE,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 20}},
-   {false, {.i = 20}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_io_pages,
-   (DUP_PRM_FUNC) prm_io_pages_to_size},
-  {PRM_ID_DONT_REUSE_HEAP_FILE,
-   PRM_NAME_DONT_REUSE_HEAP_FILE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INSERT_MODE,
-   PRM_NAME_INSERT_MODE,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1 + 2}},
-   {false, {.i = 1 + 2}},
-   {false, {.i = 31 /* For backward compatibility */ }},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LK_MAX_SCANID_BIT,
-   PRM_NAME_LK_MAX_SCANID_BIT,
-   (PRM_OBSOLETED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 32}},
-   {false, {.i = 32}},
-   {false, {.i = 128}},
-   {false, {.i = 32}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HOSTVAR_LATE_BINDING,
-   PRM_NAME_HOSTVAR_LATE_BINDING,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ENABLE_HISTO,
-   PRM_NAME_ENABLE_HISTO,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
+#define SYSPRM_DEF(id, name, flags, type, dflt, value, upper, lower, set_dup, get_dup) \
+  {id, name, (flags), type, PRM_CLEAR_DYNAMIC_FLAG, dflt, value, upper, lower, (char *) NULL, \
+   (DUP_PRM_FUNC) (set_dup), (DUP_PRM_FUNC) (get_dup)},
+#include "system_parameter.def"
+#undef SYSPRM_DEF
+};
+#undef PRMV_INT
+#undef PRMV_BOOL
+#undef PRMV_FLOAT
+#undef PRMV_BIGINT
+#undef PRMV_STR
+#undef PRMV_INT_LIST
+#undef PRMV_NONE
 
-  {PRM_ID_MUTEX_BUSY_WAITING_CNT,
-   PRM_NAME_MUTEX_BUSY_WAITING_CNT,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_NUM_LRU_CHAINS,
-   PRM_NAME_PB_NUM_LRU_CHAINS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0 /* system define */ }},
-   {false, {.i = 0}},
-   {false, {.i = 1000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PAGE_BG_FLUSH_INTERVAL_MSECS,
-   PRM_NAME_PAGE_BG_FLUSH_INTERVAL_MSECS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PAGE_BG_FLUSH_INTERVAL,
-   PRM_NAME_PAGE_BG_FLUSH_INTERVAL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_equal_to_ori,
-   (DUP_PRM_FUNC) prm_equal_to_ori},
-  {PRM_ID_ADAPTIVE_FLUSH_CONTROL,
-   PRM_NAME_ADAPTIVE_FLUSH_CONTROL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_FLUSH_PAGES_PER_SECOND,
-   PRM_NAME_MAX_FLUSH_PAGES_PER_SECOND,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 10000}},
-   {false, {.i = 10000}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_FLUSH_SIZE_PER_SECOND,
-   PRM_NAME_MAX_FLUSH_SIZE_PER_SECOND,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 10000}},
-   {false, {.i = 10000}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_io_pages,
-   (DUP_PRM_FUNC) prm_io_pages_to_size},
-  {PRM_ID_PB_SYNC_ON_NFLUSH,
-   PRM_NAME_PB_SYNC_ON_NFLUSH,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 200}},
-   {false, {.i = 200}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_SYNC_ON_FLUSH_SIZE,
-   PRM_NAME_PB_SYNC_ON_FLUSH_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 200}},
-   {false, {.i = 200}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_io_pages,
-   (DUP_PRM_FUNC) prm_io_pages_to_size},
-  {PRM_ID_PB_DEBUG_PAGE_VALIDATION_LEVEL,
-   PRM_NAME_PB_DEBUG_PAGE_VALIDATION_LEVEL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-#if !defined(NDEBUG)
-   {false, {.i = PGBUF_DEBUG_PAGE_VALIDATION_FETCH}},
-#else
-   {false, {.i = PGBUF_DEBUG_NO_PAGE_VALIDATION}},
-#endif
-   {false, {.i = PGBUF_DEBUG_NO_PAGE_VALIDATION}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ORACLE_STYLE_OUTERJOIN,
-   PRM_NAME_ORACLE_STYLE_OUTERJOIN,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ANSI_QUOTES,
-   PRM_NAME_ANSI_QUOTES,
-   (PRM_FOR_CLIENT | PRM_TEST_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEFAULT_WEEK_FORMAT,
-   PRM_NAME_DEFAULT_WEEK_FORMAT,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 7}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TEST_MODE,
-   PRM_NAME_TEST_MODE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ONLY_FULL_GROUP_BY,
-   PRM_NAME_ONLY_FULL_GROUP_BY,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PIPES_AS_CONCAT,
-   PRM_NAME_PIPES_AS_CONCAT,
-   (PRM_FOR_CLIENT | PRM_TEST_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MYSQL_TRIGGER_CORRELATION_NAMES,
-   PRM_NAME_MYSQL_TRIGGER_CORRELATION_NAMES,
-   (PRM_FOR_CLIENT | PRM_TEST_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_REQUIRE_LIKE_ESCAPE_CHARACTER,
-   PRM_NAME_REQUIRE_LIKE_ESCAPE_CHARACTER,
-   (PRM_FOR_CLIENT | PRM_TEST_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* CBRD-28029: in the plan key, since the lexer reads it to take a string literal (csql_lexer.l): one SQL text
-   * gives other values under the other setting */
-  {PRM_ID_NO_BACKSLASH_ESCAPES,
-   PRM_NAME_NO_BACKSLASH_ESCAPES,
-   (PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_GROUP_CONCAT_MAX_LEN,
-   PRM_NAME_GROUP_CONCAT_MAX_LEN,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 1024}},
-   {false, {.bi = 1024}},
-   {false, {.bi = INT_MAX}},
-   {false, {.bi = 4}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STRING_MAX_SIZE_BYTES,
-   PRM_NAME_STRING_MAX_SIZE_BYTES,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_SIZE_UNIT | PRM_FOR_HA_CONTEXT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 1024 * 1024}},
-   {false, {.bi = 1024 * 1024}},
-   {false, {.bi = 32 * 1024 * 1024}},
-   {false, {.bi = 64}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ADD_COLUMN_UPDATE_HARD_DEFAULT,
-   PRM_NAME_ADD_COLUMN_UPDATE_HARD_DEFAULT,
-   (PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_RETURN_NULL_ON_FUNCTION_ERRORS,
-   PRM_NAME_RETURN_NULL_ON_FUNCTION_ERRORS,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_FOR_HA_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ALTER_TABLE_CHANGE_TYPE_STRICT,
-   PRM_NAME_ALTER_TABLE_CHANGE_TYPE_STRICT,
-   (PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,	/* 1 --> 0 */
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COMPACTDB_PAGE_RECLAIM_ONLY,
-   PRM_NAME_COMPACTDB_PAGE_RECLAIM_ONLY,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* CBRD-27583: in the plan key, since a bind type signature's plan holds the PLUS concat-or-add choice */
-  {PRM_ID_PLUS_AS_CONCAT,
-   PRM_NAME_PLUS_AS_CONCAT,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-
-  {PRM_ID_LIKE_TERM_SELECTIVITY,
-   PRM_NAME_LIKE_TERM_SELECTIVITY,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 0.1f}},
-   {false, {.f = 0.1f}},
-   {false, {.f = 1.0f}},
-   {false, {.f = 0.0f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_OUTER_CARD_OF_IDXJOIN,
-   PRM_NAME_MAX_OUTER_CARD_OF_IDXJOIN,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN | PRM_DEPRECATED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ORACLE_STYLE_EMPTY_STRING,
-   PRM_NAME_ORACLE_STYLE_EMPTY_STRING,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_QRY_STRING | PRM_FORCE_SERVER | PRM_FOR_PL_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SUPPRESS_FSYNC,
-   PRM_NAME_SUPPRESS_FSYNC,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 100}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CALL_STACK_DUMP_ON_ERROR,
-   PRM_NAME_CALL_STACK_DUMP_ON_ERROR,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-
-  {PRM_ID_CALL_STACK_DUMP_ACTIVATION,
-   PRM_NAME_CALL_STACK_DUMP_ACTIVATION,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = NULL}},
-   {false, {.integer_list = (int *) int_list_initial}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CALL_STACK_DUMP_DEACTIVATION,
-   PRM_NAME_CALL_STACK_DUMP_DEACTIVATION,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = NULL}},
-   {false, {.integer_list = (int *) int_list_initial}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COMPAT_NUMERIC_DIVISION_SCALE,
-   PRM_NAME_COMPAT_NUMERIC_DIVISION_SCALE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_HA_CONTEXT | PRM_FOR_PL_CONTEXT | PRM_HIDDEN |
-    PRM_DEPRECATED),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DBFILES_PROTECT,
-   PRM_NAME_DBFILES_PROTECT,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_AUTO_RESTART_SERVER,
-   PRM_NAME_AUTO_RESTART_SERVER,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_XASL_CACHE_MAX_ENTRIES,
-   PRM_NAME_XASL_CACHE_MAX_ENTRIES,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   {false, {.i = 10000}},
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_XASL_CACHE_MAX_CLONES,
-   PRM_NAME_XASL_CACHE_MAX_CLONES,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   {false, {.i = 2000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_XASL_CACHE_TIMEOUT,
-   PRM_NAME_XASL_CACHE_TIMEOUT,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1 /* infinity */ }},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-
-  {PRM_ID_XASL_CACHE_LOGGING,
-   PRM_NAME_XASL_CACHE_LOGGING,
-   (PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FILTER_PRED_MAX_CACHE_ENTRIES,
-   PRM_NAME_FILTER_PRED_MAX_CACHE_ENTRIES,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FILTER_PRED_MAX_CACHE_CLONES,
-   PRM_NAME_FILTER_PRED_MAX_CACHE_CLONES,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 10}},
-   {false, {.i = 10}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LIST_QUERY_CACHE_MODE,
-   PRM_NAME_LIST_QUERY_CACHE_MODE,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 2}},
-   {false, {.i = 2}},
-   {false, {.i = 2}}, {false, {.i = 2}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LIST_MAX_QUERY_CACHE_ENTRIES,
-   PRM_NAME_LIST_MAX_QUERY_CACHE_ENTRIES,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = INT_MAX}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LIST_MAX_QUERY_CACHE_PAGES,
-   PRM_NAME_LIST_MAX_QUERY_CACHE_PAGES,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = INT_MAX}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_USE_ORDERBY_SORT_LIMIT,
-   PRM_NAME_USE_ORDERBY_SORT_LIMIT,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_REPLICATION_MODE,
-   PRM_NAME_REPLICATION_MODE,
-   (PRM_OBSOLETED),
-   PRM_NO_TYPE,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_MODE,
-   PRM_NAME_HA_MODE,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_HA | PRM_FORCE_SERVER),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HA_MODE_OFF}},
-   {false, {.i = HA_MODE_OFF}},
-   {false, {.i = HA_MODE_REPLICA}}, {false, {.i = HA_MODE_OFF}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_MODE_FOR_SA_UTILS_ONLY,
-   PRM_NAME_HA_MODE_FOR_SA_UTILS_ONLY,
-   (PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HA_MODE_OFF}},
-   {false, {.i = HA_MODE_OFF}},
-   {false, {.i = HA_MODE_REPLICA}}, {false, {.i = HA_MODE_OFF}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_SERVER_STATE,
-   PRM_NAME_HA_SERVER_STATE,
-   (PRM_FOR_SERVER | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HA_SERVER_STATE_IDLE}},
-   {false, {.i = HA_SERVER_STATE_IDLE}},
-   {false, {.i = HA_SERVER_STATE_DEAD}},
-   {false, {.i = HA_SERVER_STATE_IDLE}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_LOG_APPLIER_STATE,
-   PRM_NAME_HA_LOG_APPLIER_STATE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HA_LOG_APPLIER_STATE_UNREGISTERED}},
-   {false, {.i = HA_LOG_APPLIER_STATE_UNREGISTERED}},
-   {false, {.i = HA_LOG_APPLIER_STATE_ERROR}},
-   {false, {.i = HA_LOG_APPLIER_STATE_UNREGISTERED}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_NODE_LIST,
-   PRM_NAME_HA_NODE_LIST,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_RELOADABLE | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_REPLICA_LIST,
-   PRM_NAME_HA_REPLICA_LIST,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_RELOADABLE | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_DB_LIST,
-   PRM_NAME_HA_DB_LIST,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_COPY_LOG_BASE,
-   PRM_NAME_HA_COPY_LOG_BASE,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_COPY_SYNC_MODE,
-   PRM_NAME_HA_COPY_SYNC_MODE,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_APPLY_MAX_MEM_SIZE,
-   PRM_NAME_HA_APPLY_MAX_MEM_SIZE,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_APPLY_MAX_MEM_SIZE}},
-   {false, {.i = HB_DEFAULT_APPLY_MAX_MEM_SIZE}},
-   {false, {.i = INT_MAX}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_PORT_ID,
-   PRM_NAME_HA_PORT_ID,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_HA_PORT_ID}},
-   {false, {.i = HB_DEFAULT_HA_PORT_ID}},
-   {false, {.i = USHRT_MAX}}, {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_INIT_TIMER_IN_MSECS,
-   PRM_NAME_HA_INIT_TIMER_IN_MSECS,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_INIT_TIMER_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_INIT_TIMER_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_HEARTBEAT_INTERVAL_IN_MSECS,
-   PRM_NAME_HA_HEARTBEAT_INTERVAL_IN_MSECS,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_HEARTBEAT_INTERVAL_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_HEARTBEAT_INTERVAL_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_CALC_SCORE_INTERVAL_IN_MSECS,
-   PRM_NAME_HA_CALC_SCORE_INTERVAL_IN_MSECS,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_CALC_SCORE_INTERVAL_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_CALC_SCORE_INTERVAL_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_FAILOVER_WAIT_TIME_IN_MSECS,
-   PRM_NAME_HA_FAILOVER_WAIT_TIME_IN_MSECS,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_FAILOVER_WAIT_TIME_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_FAILOVER_WAIT_TIME_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_PROCESS_START_CONFIRM_INTERVAL_IN_MSECS,
-   PRM_NAME_HA_PROCESS_START_CONFIRM_INTERVAL_IN_MSECS,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_START_CONFIRM_INTERVAL_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_START_CONFIRM_INTERVAL_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_PROCESS_DEREG_CONFIRM_INTERVAL_IN_MSECS,
-   PRM_NAME_HA_PROCESS_DEREG_CONFIRM_INTERVAL_IN_MSECS,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_DEREG_CONFIRM_INTERVAL_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_DEREG_CONFIRM_INTERVAL_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_MAX_PROCESS_START_CONFIRM,
-   PRM_NAME_HA_MAX_PROCESS_START_CONFIRM,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_MAX_PROCESS_START_CONFIRM}},
-   {false, {.i = HB_DEFAULT_MAX_PROCESS_START_CONFIRM}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_MAX_PROCESS_DEREG_CONFIRM,
-   PRM_NAME_HA_MAX_PROCESS_DEREG_CONFIRM,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_MAX_PROCESS_DEREG_CONFIRM}},
-   {false, {.i = HB_DEFAULT_MAX_PROCESS_DEREG_CONFIRM}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_UNACCEPTABLE_PROC_RESTART_TIMEDIFF_IN_MSECS,
-   PRM_NAME_HA_UNACCEPTABLE_PROC_RESTART_TIMEDIFF,
-   (PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_UNACCEPTABLE_PROC_RESTART_TIMEDIFF_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_UNACCEPTABLE_PROC_RESTART_TIMEDIFF_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_CHANGEMODE_INTERVAL_IN_MSECS,
-   PRM_NAME_HA_CHANGEMODE_INTERVAL_IN_MSEC,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_CHANGEMODE_INTERVAL_IN_MSECS}},
-   {false, {.i = HB_DEFAULT_CHANGEMODE_INTERVAL_IN_MSECS}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_MAX_HEARTBEAT_GAP,
-   PRM_NAME_HA_MAX_HEARTBEAT_GAP,
-   (PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = HB_DEFAULT_MAX_HEARTBEAT_GAP}},
-   {false, {.i = HB_DEFAULT_MAX_HEARTBEAT_GAP}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_PING_HOSTS,
-   PRM_NAME_HA_PING_HOSTS,
-   (PRM_FOR_CLIENT | PRM_RELOADABLE | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_APPLYLOGDB_RETRY_ERROR_LIST,
-   PRM_NAME_HA_APPLYLOGDB_RETRY_ERROR_LIST,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = NULL}},
-   {false, {.integer_list = (int *) int_list_initial}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_APPLYLOGDB_IGNORE_ERROR_LIST,
-   PRM_NAME_HA_APPLYLOGDB_IGNORE_ERROR_LIST,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = NULL}},
-   {false, {.integer_list = (int *) int_list_initial}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_APPLYLOGDB_LOG_WAIT_TIME_IN_SECS,
-   PRM_NAME_HA_APPLYLOGDB_LOG_WAIT_TIME_IN_SECS,
-   (PRM_FOR_CLIENT | PRM_FOR_HA | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_SQL_LOGGING,
-   PRM_NAME_HA_SQL_LOGGING,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_SQL_LOG_MAX_SIZE_IN_MB,
-   PRM_NAME_HA_SQL_LOG_MAX_SIZE_IN_MB,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 50}},
-   {false, {.i = INT_MIN}},
-   {false, {.i = 2048}}, {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_COPY_LOG_MAX_ARCHIVES,
-   PRM_NAME_HA_COPY_LOG_MAX_ARCHIVES,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   {false, {.i = INT_MAX}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_COPY_LOG_TIMEOUT,
-   PRM_NAME_HA_COPY_LOG_TIMEOUT,
-   (PRM_FOR_SERVER | PRM_FOR_HA | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 5}},
-   {false, {.i = 5}},
-   {false, {.i = INT_MAX}}, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_REPLICA_DELAY_IN_SECS,
-   PRM_NAME_HA_REPLICA_DELAY,
-   (PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = INT_MAX}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_msec_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_msec},
-  {PRM_ID_HA_REPLICA_TIME_BOUND,
-   PRM_NAME_HA_REPLICA_TIME_BOUND,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_DELAY_LIMIT_IN_SECS,
-   PRM_NAME_HA_DELAY_LIMIT,
-   (PRM_FOR_SERVER | PRM_FOR_HA | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_msec_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_msec},
-  {PRM_ID_HA_DELAY_LIMIT_DELTA_IN_SECS,
-   PRM_NAME_HA_DELAY_LIMIT_DELTA,
-   (PRM_FOR_SERVER | PRM_FOR_HA | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = INT_MAX}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_msec_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_msec},
-  {PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS,
-   PRM_NAME_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 500}},
-   {false, {.i = 500}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL,
-   PRM_NAME_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL,
-   (PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 500}},
-   {false, {.i = 500}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_CHECK_DISK_FAILURE_INTERVAL_IN_SECS,
-   PRM_NAME_HA_CHECK_DISK_FAILURE_INTERVAL_IN_SECS,
-   (PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 15}},
-   {false, {.i = 15}},
-   {false, {.i = INT_MAX}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_msec_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_msec},
-  {PRM_ID_GENERAL_RESERVE_01,
-   PRM_NAME_GENERAL_RESERVE_01,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COMPAT_PRIMARY_KEY,
-   PRM_NAME_COMPAT_PRIMARY_KEY,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_HEADER_FLUSH_INTERVAL,
-   PRM_NAME_LOG_HEADER_FLUSH_INTERVAL,
-   (PRM_OBSOLETED),
-   PRM_NO_TYPE,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_ASYNC_COMMIT,
-   PRM_NAME_LOG_ASYNC_COMMIT,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_GROUP_COMMIT_INTERVAL_MSECS,
-   PRM_NAME_LOG_GROUP_COMMIT_INTERVAL_MSECS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_BG_FLUSH_INTERVAL_MSECS,
-   PRM_NAME_LOG_BG_FLUSH_INTERVAL_MSECS,
-   (PRM_OBSOLETED),
-   PRM_NO_TYPE,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_BG_FLUSH_NUM_PAGES,
-   PRM_NAME_LOG_BG_FLUSH_NUM_PAGES,
-   (PRM_OBSOLETED),
-   PRM_NO_TYPE,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INTL_MBS_SUPPORT,
-   PRM_NAME_INTL_MBS_SUPPORT,
-   (PRM_FOR_CLIENT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_COMPRESS,
-   PRM_NAME_LOG_COMPRESS,
-   (PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BLOCK_NOWHERE_STATEMENT,
-   PRM_NAME_BLOCK_NOWHERE_STATEMENT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BLOCK_DDL_STATEMENT,
-   PRM_NAME_BLOCK_DDL_STATEMENT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-#if defined (ENABLE_UNUSED_FUNCTION)
-  {PRM_ID_SINGLE_BYTE_COMPARE,
-   PRM_NAME_SINGLE_BYTE_COMPARE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-#endif
-  {PRM_ID_CSQL_HISTORY_NUM,
-   PRM_NAME_CSQL_HISTORY_NUM,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 50}},
-   {false, {.i = 50}},
-   {false, {.i = 200}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_TRACE_DEBUG,
-   PRM_NAME_LOG_TRACE_DEBUG,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DL_FORK,
-   PRM_NAME_DL_FORK,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_PRODUCTION_MODE,
-   PRM_NAME_ER_PRODUCTION_MODE,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_GET_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_STOP_ON_ERROR,
-   PRM_NAME_ER_STOP_ON_ERROR,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 0}}, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_RCVBUF_SIZE,
-   PRM_NAME_TCP_RCVBUF_SIZE,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_SNDBUF_SIZE,
-   PRM_NAME_TCP_SNDBUF_SIZE,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_NODELAY,
-   PRM_NAME_TCP_NODELAY,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_KEEPALIVE,
-   PRM_NAME_TCP_KEEPALIVE,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSQL_SINGLE_LINE_MODE,
-   PRM_NAME_CSQL_SINGLE_LINE_MODE,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_XASL_DEBUG_DUMP,
-   PRM_NAME_XASL_DEBUG_DUMP,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_MAX_ARCHIVES,
-   PRM_NAME_LOG_MAX_ARCHIVES,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = INT_MAX}},
-   {false, {.i = INT_MAX}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FORCE_REMOVE_LOG_ARCHIVES,
-   PRM_NAME_FORCE_REMOVE_LOG_ARCHIVES,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_REMOVE_LOG_ARCHIVES_INTERVAL,
-   PRM_NAME_REMOVE_LOG_ARCHIVES_INTERVAL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_NO_LOGGING,
-   PRM_NAME_LOG_NO_LOGGING,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_UNLOADDB_IGNORE_ERROR,
-   PRM_NAME_UNLOADDB_IGNORE_ERROR,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_UNLOADDB_LOCK_TIMEOUT,
-   PRM_NAME_UNLOADDB_LOCK_TIMEOUT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOADDB_FLUSH_INTERVAL,
-   PRM_NAME_LOADDB_FLUSH_INTERVAL,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IO_TEMP_VOLUME_PATH,
-   PRM_NAME_IO_TEMP_VOLUME_PATH,
-   (PRM_FOR_SERVER),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IO_VOLUME_EXT_PATH,
-   PRM_NAME_IO_VOLUME_EXT_PATH,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_UNIQUE_ERROR_KEY_VALUE,
-   PRM_NAME_UNIQUE_ERROR_KEY_VALUE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN | PRM_DEPRECATED),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_USE_SYSTEM_MALLOC,
-   PRM_NAME_USE_SYSTEM_MALLOC,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_EVENT_HANDLER,
-   PRM_NAME_EVENT_HANDLER,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_EVENT_ACTIVATION,
-   PRM_NAME_EVENT_ACTIVATION,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = NULL}},
-   {false, {.integer_list = (int *) int_list_initial}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_READ_ONLY_MODE,
-   PRM_NAME_READ_ONLY_MODE,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MNT_WAITING_THREAD,
-   PRM_NAME_MNT_WAITING_THREAD,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MNT_STATS_THRESHOLD,
-   PRM_NAME_MNT_STATS_THRESHOLD,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = NULL}},
-   {false, {.integer_list = (int *) int_list_initial}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SERVICE_SERVICE_LIST,
-   PRM_NAME_SERVICE_SERVICE_LIST,
-   (PRM_FOR_SERVER),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SERVICE_SERVER_LIST,
-   PRM_NAME_SERVICE_SERVER_LIST,
-   (PRM_FOR_SERVER),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SESSION_STATE_TIMEOUT,
-   PRM_NAME_SESSION_STATE_TIMEOUT,
-   (PRM_FOR_SERVER | PRM_TEST_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 60 * 60 * 6 /* 6 hours */ }},
-   {false, {.i = 60 * 60 * 6 /* 6 hours */ }},
-   {false, {.i = 60 * 60 * 24 * 365 /* 1 nonleap year */ }},
-   {false, {.i = 60 /* 1 minute */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MULTI_RANGE_OPT_LIMIT,
-   PRM_NAME_MULTI_RANGE_OPT_LIMIT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100}},
-   {false, {.i = 100}},
-   {false, {.i = 10000}}, {false, {.i = 0 /* disabled */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INTL_NUMBER_LANG,
-   PRM_NAME_INTL_NUMBER_LANG,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_FOR_HA_CONTEXT | PRM_FOR_PL_CONTEXT),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = NULL}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INTL_DATE_LANG,
-   PRM_NAME_INTL_DATE_LANG,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_FOR_HA_CONTEXT | PRM_FOR_PL_CONTEXT),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = NULL}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* All the compound parameters *must* be at the end of the array so that the changes they cause are not overridden by
-   * other parameters (for example in sysprm_load_and_init the parameters are set to their default in the order they
-   * are found in this array). */
-  {PRM_ID_COMPAT_MODE,
-   PRM_NAME_COMPAT_MODE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_COMPOUND),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = COMPAT_CUBRID}},
-   {false, {.i = COMPAT_CUBRID}},
-   {false, {.i = COMPAT_ORACLE}}, {false, {.i = COMPAT_CUBRID}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DB_VOLUME_SIZE,
-   PRM_NAME_DB_VOLUME_SIZE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 536870912ULL /* 512M */ }},
-   {false, {.bi = 536870912ULL}},
-   {false, {.bi = 21474836480ULL /* 20G */ }},
-   {false, {.bi = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_VOLUME_SIZE,
-   PRM_NAME_LOG_VOLUME_SIZE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 536870912ULL /* 512M */ }},
-   {false, {.bi = 536870912ULL}},
-   {false, {.bi = 4294967296ULL /* 4G */ }},
-   {false, {.bi = 20971520ULL /* 20M */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_UNICODE_INPUT_NORMALIZATION,
-   PRM_NAME_UNICODE_INPUT_NORMALIZATION,
-   (PRM_FOR_CLIENT | PRM_TEST_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_UNICODE_OUTPUT_NORMALIZATION,
-   PRM_NAME_UNICODE_OUTPUT_NORMALIZATION,
-   (PRM_FOR_CLIENT | PRM_TEST_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INTL_CHECK_INPUT_STRING,
-   PRM_NAME_INTL_CHECK_INPUT_STRING,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CHECK_PEER_ALIVE,
-   PRM_NAME_CHECK_PEER_ALIVE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_CLIENT_SESSION),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = CSS_CHECK_PEER_ALIVE_BOTH}},
-   {false, {.i = CSS_CHECK_PEER_ALIVE_BOTH}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SQL_TRACE_SLOW_MSECS,
-   PRM_NAME_SQL_TRACE_SLOW_MSECS,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_DEPRECATED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   {false, {.i = 1000 * 60 * 60 * 24 /* 24 hours */ }}, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SQL_TRACE_SLOW,
-   PRM_NAME_SQL_TRACE_SLOW,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_TIME_UNIT | PRM_DIFFER_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   {false, {.i = 1000 * 60 * 60 * 24 /* 24 hours */ }}, {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_equal_to_ori,
-   (DUP_PRM_FUNC) prm_equal_to_ori},
-  {PRM_ID_SQL_TRACE_EXECUTION_PLAN,
-   PRM_NAME_SQL_TRACE_EXECUTION_PLAN,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 2}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_TRACE_FLUSH_TIME_MSECS,
-   PRM_NAME_LOG_TRACE_FLUSH_TIME,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_TIME_UNIT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INTL_COLLATION,
-   PRM_NAME_INTL_COLLATION,
-   (PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_USER_CHANGE | PRM_FOR_HA_CONTEXT | PRM_FOR_PL_CONTEXT),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = NULL}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_GENERIC_VOL_PREALLOC_SIZE,
-   PRM_NAME_GENERIC_VOL_PREALLOC_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_OBSOLETED),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 52428800ULL /* 50M */ }},
-   {false, {.bi = 0ULL}},
-   {false, {.bi = 21474836480ULL /* 20G */ }},
-   {false, {.bi = 0ULL}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SORT_LIMIT_MAX_COUNT,
-   PRM_NAME_SORT_LIMIT_MAX_COUNT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0 /* disabled */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SQL_TRACE_IOREADS,
-   PRM_NAME_SQL_TRACE_IOREADS,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_QUERY_TRACE,
-   PRM_NAME_QUERY_TRACE,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_QUERY_TRACE_FORMAT,
-   PRM_NAME_QUERY_TRACE_FORMAT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = QUERY_TRACE_TEXT}},
-   {false, {.i = QUERY_TRACE_TEXT}},
-   {false, {.i = QUERY_TRACE_JSON}},
-   {false, {.i = QUERY_TRACE_TEXT}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_RECURSION_SQL_DEPTH,
-   PRM_NAME_MAX_RECURSION_SQL_DEPTH,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 400}},
-   {false, {.i = 400}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_UPDATE_USE_ATTRIBUTE_REFERENCES,
-   PRM_NAME_UPDATE_USE_ATTRIBUTE_REFERENCES,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_AOUT_RATIO,
-   PRM_NAME_PB_AOUT_RATIO,
-   (PRM_FOR_SERVER | PRM_RELOADABLE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 0.0f}},
-   {false, {.f = 0.0f}},
-   {false, {.f = 3.0}},
-   {false, {.f = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_AGG_HASH_SIZE,
-   PRM_NAME_MAX_AGG_HASH_SIZE,
-   (PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 2 * 1024 * 1024 /* 2 MB */ }},
-   {false, {.bi = 2 * 1024 * 1024 /* 2 MB */ }},
-   {false, {.bi = 128 * 1024 * 1024 /* 128 MB */ }},
-   {false, {.bi = 32 * 1024 /* 32 KB */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_AGG_HASH_RESPECT_ORDER,
-   PRM_NAME_AGG_HASH_RESPECT_ORDER,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_USE_BTREE_FENCE_KEY,
-   PRM_NAME_USE_BTREE_FENCE_KEY,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_ENABLE_MERGE_JOIN,
-   PRM_NAME_OPTIMIZER_ENABLE_MERGE_JOIN,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_HASH_LIST_SCAN_SIZE,
-   PRM_NAME_MAX_HASH_LIST_SCAN_SIZE,
-   (PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 8 * 1024 * 1024 /* 8 MB */ }},
-   {false, {.bi = 8 * 1024 * 1024 /* 8 MB */ }},
-   {false, {.bi = 128 * 1024 * 1024 /* 128 MB */ }},
-   {false, {.bi = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_CONNECT_BY_DFS_SIZE,
-   PRM_NAME_MAX_CONNECT_BY_DFS_SIZE,
-   (PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 8 * 1024 * 1024 /* 8 MB */ }},
-   {false, {.bi = 8 * 1024 * 1024 /* 8 MB */ }},
-   {false, {.bi = 128 * 1024 * 1024 /* 128 MB */ }},
-   {false, {.bi = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_03,
-   PRM_NAME_OPTIMIZER_RESERVE_03,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_04,
-   PRM_NAME_OPTIMIZER_RESERVE_04,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_05,
-   PRM_NAME_OPTIMIZER_RESERVE_05,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_06,
-   PRM_NAME_OPTIMIZER_RESERVE_06,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_07,
-   PRM_NAME_OPTIMIZER_RESERVE_07,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_08,
-   PRM_NAME_OPTIMIZER_RESERVE_08,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_09,
-   PRM_NAME_OPTIMIZER_RESERVE_09,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_10,
-   PRM_NAME_OPTIMIZER_RESERVE_10,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_11,
-   PRM_NAME_OPTIMIZER_RESERVE_11,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_12,
-   PRM_NAME_OPTIMIZER_RESERVE_12,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_13,
-   PRM_NAME_OPTIMIZER_RESERVE_13,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_14,
-   PRM_NAME_OPTIMIZER_RESERVE_14,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_15,
-   PRM_NAME_OPTIMIZER_RESERVE_15,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_16,
-   PRM_NAME_OPTIMIZER_RESERVE_16,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_17,
-   PRM_NAME_OPTIMIZER_RESERVE_17,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_18,
-   PRM_NAME_OPTIMIZER_RESERVE_18,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_19,
-   PRM_NAME_OPTIMIZER_RESERVE_19,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_RESERVE_20,
-   PRM_NAME_OPTIMIZER_RESERVE_20,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_REPL_ENABLE_SERVER_SIDE_UPDATE,
-   PRM_NAME_HA_REPL_ENABLE_SERVER_SIDE_UPDATE,
-   (PRM_FOR_HA | PRM_HIDDEN | PRM_DEPRECATED),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_LRU_HOT_RATIO,
-   PRM_NAME_PB_LRU_HOT_RATIO,
-   (PRM_FOR_SERVER | PRM_RELOADABLE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 0.4f}},
-   {false, {.f = 0.4f}},
-   {false, {.f = 0.90f}},
-   {false, {.f = 0.05f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_LRU_BUFFER_RATIO,
-   PRM_NAME_PB_LRU_BUFFER_RATIO,
-   (PRM_FOR_SERVER | PRM_RELOADABLE),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 0.05f}},
-   {false, {.f = 0.05f}},
-   {false, {.f = 0.90f}},
-   {false, {.f = 0.05f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_VACUUM_MASTER_WAKEUP_INTERVAL,
-   PRM_NAME_VACUUM_MASTER_WAKEUP_INTERVAL,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 10}},
-   {false, {.i = 10}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_VACUUM_LOG_BLOCK_PAGES,
-   PRM_NAME_VACUUM_LOG_BLOCK_PAGES,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = VACUUM_LOG_BLOCK_PAGES_DEFAULT}},
-   {false, {.i = VACUUM_LOG_BLOCK_PAGES_DEFAULT}},
-   {false, {.i = 1024}},
-   {false, {.i = 4}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_VACUUM_WORKER_COUNT,
-   PRM_NAME_VACUUM_WORKER_COUNT,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 10}},
-   {false, {.i = 10}},
-   {false, {.i = VACUUM_MAX_WORKER_COUNT}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_LOG_VACUUM,
-   PRM_NAME_ER_LOG_VACUUM,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DISABLE_VACUUM,
-   PRM_NAME_DISABLE_VACUUM,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_BTREE_OPS,
-   PRM_NAME_LOG_BTREE_OPS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OBJECT_PRINT_FORMAT_OID,
-   PRM_NAME_OBJECT_PRINT_FORMAT_OID,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TIMEZONE,
-   PRM_NAME_TIMEZONE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_USER_CHANGE | PRM_FOR_QRY_STRING | PRM_FOR_HA_CONTEXT |
-    PRM_FOR_PL_CONTEXT),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = NULL}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SERVER_TIMEZONE,
-   PRM_NAME_SERVER_TIMEZONE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = NULL}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TZ_LEAP_SECOND_SUPPORT,
-   PRM_NAME_TZ_LEAP_SECOND_SUPPORT,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_TEST_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OPTIMIZER_ENABLE_AGGREGATE_OPTIMIZATION,
-   PRM_NAME_OPTIMIZER_ENABLE_AGGREGATE_OPTIMIZATION,
-   (PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_VACUUM_PREFETCH_LOG_NBUFFERS,
-   PRM_NAME_VACUUM_PREFETCH_LOG_NBUFFERS,
-   (PRM_FOR_SERVER | PRM_OBSOLETED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_VACUUM_PREFETCH_LOG_BUFFER_SIZE,
-   PRM_NAME_VACUUM_PREFETCH_LOG_BUFFER_SIZE,
-   (PRM_FOR_SERVER | PRM_OBSOLETED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_log_pages,
-   (DUP_PRM_FUNC) prm_log_pages_to_size},
-  {PRM_ID_VACUUM_PREFETCH_LOG_MODE,
-   PRM_NAME_VACUUM_PREFETCH_LOG_MODE,
-   (PRM_FOR_SERVER | PRM_OBSOLETED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_NEIGHBOR_FLUSH_NONDIRTY,
-   PRM_NAME_PB_NEIGHBOR_FLUSH_NONDIRTY,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_NEIGHBOR_FLUSH_PAGES,
-   PRM_NAME_PB_NEIGHBOR_FLUSH_PAGES,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 8}},
-   {false, {.i = 8}},
-   {false, {.i = 32}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FAULT_INJECTION_IDS,
-   PRM_NAME_FAULT_INJECTION_IDS,
-   (PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = NULL}},
-   {false, {.integer_list = (int *) int_list_initial}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FAULT_INJECTION_TEST,
-   PRM_NAME_FAULT_INJECTION_TEST,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = FI_GROUP_NONE}},
-   {false, {.i = FI_GROUP_NONE}},
-   {false, {.i = FI_GROUP_MAX}},
-   {false, {.i = FI_GROUP_NONE}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FAULT_INJECTION_ACTION_PREFER_ABORT_TO_EXIT,
-   PRM_NAME_FAULT_INJECTION_ACTION_PREFER_ABORT_TO_EXIT,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_REPL_FILTER_TYPE,
-   PRM_NAME_HA_REPL_FILTER_TYPE,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = REPL_FILTER_NONE}},
-   {false, {.i = REPL_FILTER_NONE}},
-   {false, {.i = REPL_FILTER_EXCLUDE_TBL}},
-   {false, {.i = REPL_FILTER_NONE}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_REPL_FILTER_FILE,
-   PRM_NAME_HA_REPL_FILTER_FILE,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = (char *) ""}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COMPENSATE_DEBUG,
-   PRM_NAME_COMPENSATE_DEBUG,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_POSTPONE_DEBUG,
-   PRM_NAME_POSTPONE_DEBUG,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CLIENT_CLASS_CACHE_DEBUG,
-   PRM_NAME_CLIENT_CLASS_CACHE_DEBUG,
-   (PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_EXAMINE_CLIENT_CACHED_LOCKS,
-   PRM_NAME_EXAMINE_CLIENT_CACHED_LOCKS,
-   (PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_SEQUENTIAL_VICTIM_FLUSH,
-   PRM_NAME_PB_SEQUENTIAL_VICTIM_FLUSH,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_UNIQUE_STATS,
-   PRM_NAME_LOG_UNIQUE_STATS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOGPB_LOGGING_DEBUG,
-   PRM_NAME_LOGPB_LOGGING_DEBUG,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FORCE_RESTART_TO_SKIP_RECOVERY,
-   PRM_NAME_FORCE_RESTART_TO_SKIP_RECOVERY,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_EXTENDED_STATISTICS_ACTIVATION,
-   PRM_NAME_EXTENDED_STATISTICS_ACTIVATION,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = PERFMON_ACTIVATION_FLAG_DETAILED_BTREE_PAGE | PERFMON_ACTIVATION_FLAG_MVCC_SNAPSHOT |
-	    PERFMON_ACTIVATION_FLAG_LOCK_OBJECT | PERFMON_ACTIVATION_FLAG_PB_HASH_ANCHOR}},
-   {false, {.i = PERFMON_ACTIVATION_FLAG_DETAILED_BTREE_PAGE | PERFMON_ACTIVATION_FLAG_MVCC_SNAPSHOT |
-	    PERFMON_ACTIVATION_FLAG_LOCK_OBJECT | PERFMON_ACTIVATION_FLAG_PB_HASH_ANCHOR}},
-   {false, {.i = PERFMON_ACTIVATION_FLAG_MAX_VALUE}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ENABLE_STRING_COMPRESSION,
-   PRM_NAME_ENABLE_STRING_COMPRESSION,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_XASL_CACHE_TIME_THRESHOLD_IN_MINUTES,
-   PRM_NAME_XASL_CACHE_TIME_THRESHOLD_IN_MINUTES,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 360}},
-   {false, {.i = 360}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DISK_LOGGING,
-   PRM_NAME_DISK_LOGGING,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FILE_LOGGING,
-   PRM_NAME_FILE_LOGGING,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_NUM_PRIVATE_CHAINS,
-   PRM_NAME_PB_NUM_PRIVATE_CHAINS,
-   (PRM_FOR_SERVER | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   {false, {.i = CSS_MAX_CLIENT_COUNT + VACUUM_MAX_WORKER_COUNT}},
-   {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PB_MONITOR_LOCKS,
-   PRM_NAME_PB_MONITOR_LOCKS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CTE_MAX_RECURSIONS,
-   PRM_NAME_CTE_MAX_RECURSIONS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_CLIENT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 2000}},
-   {false, {.i = 2000}},
-   {false, {.i = 1000000}},
-   {false, {.i = 2}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_JSON_LOG_ALLOCATIONS,
-   PRM_NAME_JSON_LOG_ALLOCATIONS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_JSON_MAX_ARRAY_IDX,
-   PRM_NAME_JSON_MAX_ARRAY_IDX,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 64 * ONE_K}},
-   {false, {.i = 64 * ONE_K}},
-   {false, {.i = ONE_M}},
-   {false, {.i = ONE_K}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CONNECTION_LOGGING,
-   PRM_NAME_CONNECTION_LOGGING,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_THREAD_LOGGING_FLAG,
-   PRM_NAME_THREAD_LOGGING_FLAG,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_QUERY_LISTS,
-   PRM_NAME_LOG_QUERY_LISTS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_THREAD_CONNECTION_POOLING,
-   PRM_NAME_THREAD_CONNECTION_POOLING,
-   (PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_THREAD_CONNECTION_TIMEOUT_SECONDS,
-   PRM_NAME_THREAD_CONNECTION_TIMEOUT_SECONDS,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 300}},
-   {false, {.i = 300}},
-   {false, {.i = 60 * 60 /* one hour */ }},
-   {false, {.i = -1 /* infinite */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_THREAD_WORKER_POOLING,
-   PRM_NAME_THREAD_WORKER_POOLING,
-   (PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_THREAD_WORKER_TIMEOUT_SECONDS,
-   PRM_NAME_THREAD_WORKER_TIMEOUT_SECONDS,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 300}},
-   {false, {.i = 300}},
-   {false, {.i = 60 * 60 /* one hour */ }},
-   {false, {.i = -1 /* infinite */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DWB_SIZE,
-   PRM_NAME_DWB_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = (2 * 1024 * 1024) /* 2M */ }},
-   {false, {.i = (2 * 1024 * 1024) /* 2M */ }},
-   {false, {.i = (32 * 1024 * 1024) /* 32M */ }},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DWB_BLOCKS,
-   PRM_NAME_DWB_BLOCKS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 2}},
-   {false, {.i = 2}},
-   {false, {.i = 32}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ENABLE_DWB_FLUSH_THREAD,
-   PRM_NAME_ENABLE_DWB_FLUSH_THREAD,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DWB_LOGGING,
-   PRM_NAME_DWB_LOGGING,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DATA_FILE_ADVISE,
-   PRM_NAME_DATA_FILE_ADVISE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 6}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEBUG_LOG_ARCHIVES,
-   PRM_NAME_DEBUG_LOG_ARCHIVES,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEBUG_ES,
-   PRM_NAME_DEBUG_ES,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEBUG_BESTSPACE,
-   PRM_NAME_DEBUG_BESTSPACE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEBUG_LOGWR,
-   PRM_NAME_DEBUG_LOG_WRITER,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEBUG_AUTOCOMMIT,
-   PRM_NAME_DEBUG_AUTOCOMMIT,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEBUG_REPLICATION_DATA,
-   PRM_NAME_DEBUG_REPLICATION_DATA,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TRACK_REQUESTS,
-   PRM_NAME_TRACK_REQUESTS,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_PGBUF_VICTIM_FLUSH,
-   PRM_NAME_LOG_PGBUF_VICTIM_FLUSH,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_CHKPT_DETAILED,
-   PRM_NAME_LOG_CHKPT_DETAILED,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IB_TASK_MEMSIZE,
-   PRM_NAME_IB_TASK_MEMSIZE,
-   (PRM_FOR_SERVER | PRM_SIZE_UNIT | PRM_HIDDEN),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 16 * ONE_M}},
-   {false, {.bi = 16 * ONE_M}},
-   {false, {.bi = 128 * ONE_M}}, {false, {.bi = ONE_K}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STATS_ON,
-   PRM_NAME_STATS_ON,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOADDB_WORKER_COUNT,
-   PRM_NAME_LOADDB_WORKER_COUNT,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 8}},
-   {false, {.i = 8}},
-   {false, {.i = 64}}, {false, {.i = 2}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PERF_TEST_MODE,
-   PRM_NAME_PERF_TEST_MODE,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_REPR_CACHE_LOG,
-   PRM_NAME_REPR_CACHE_LOG,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ENABLE_NEW_LFHASH,
-   PRM_NAME_ENABLE_NEW_LFHASH,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HEAP_INFO_CACHE_LOGGING,
-   PRM_NAME_HEAP_INFO_CACHE_LOGGING,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TDE_KEYS_FILE_PATH,
-   PRM_NAME_TDE_KEYS_FILE_PATH,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TDE_DEFAULT_ALGORITHM,
-   PRM_NAME_TDE_DEFAULT_ALGORITHM,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = TDE_ALGORITHM_AES}},
-   {false, {.i = TDE_ALGORITHM_AES}},
-   {false, {.i = TDE_ALGORITHM_ARIA}}, {false, {.i = TDE_ALGORITHM_NONE}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ER_LOG_TDE,
-   PRM_NAME_ER_LOG_TDE,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_JAVA_STORED_PROCEDURE,
-   PRM_NAME_JAVA_STORED_PROCEDURE,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_RELOADABLE | PRM_DEPRECATED | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_JAVA_STORED_PROCEDURE_PORT,
-   PRM_NAME_JAVA_STORED_PROCEDURE_PORT,
-   (PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 65535}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_JAVA_STORED_PROCEDURE_JVM_OPTIONS,
-   PRM_NAME_JAVA_STORED_PROCEDURE_JVM_OPTIONS,
-   (PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = (char *) ""}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_JAVA_STORED_PROCEDURE_DEBUG,
-   PRM_NAME_JAVA_STORED_PROCEDURE_DEBUG,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_JAVA_STORED_PROCEDURE_UDS,
-   PRM_NAME_JAVA_STORED_PROCEDURE_UDS,
-   (PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ALLOW_TRUNCATED_STRING,
-   PRM_NAME_ALLOW_TRUNCATED_STRING,
-   (PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TB_DEFAULT_REUSE_OID,
-   PRM_NAME_TB_DEFAULT_REUSE_OID,
-   (PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_USE_STAT_ESTIMATION,	/* not deleted for compatibility. */
-   PRM_NAME_USE_STAT_ESTIMATION,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_IGNORE_TRAILING_SPACE,
-   PRM_NAME_IGNORE_TRAILING_SPACE,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DDL_AUDIT_LOG,
-   PRM_NAME_DDL_AUDIT_LOG,
-   (PRM_FOR_CLIENT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DDL_AUDIT_LOG_SIZE,
-   PRM_NAME_DDL_AUDIT_LOG_SIZE,
-   (PRM_FOR_CLIENT | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 10485760ULL /* 10M */ }},
-   {false, {.bi = 10485760ULL}},
-   {false, {.bi = 2147483648ULL /* 2G */ }},
-   {false, {.bi = 10485760ULL}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_SUPPLEMENTAL_LOG,
-   PRM_NAME_SUPPLEMENTAL_LOG,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 2}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CDC_LOGGING_DEBUG,
-   PRM_NAME_CDC_LOGGING_DEBUG,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_RECOVERY_PROGRESS_LOGGING_INTERVAL,
-   PRM_NAME_RECOVERY_PROGRESS_LOGGING_INTERVAL,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 3600}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FIRST_LOG_PAGEID,	/* Except for QA or TEST purposes, never use it. */
-   PRM_NAME_FIRST_LOG_PAGEID,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 0ULL}},
-   {false, {.bi = 0ULL}},
-   {false, {.bi = LOGPAGEID_MAX}},
-   {false, {.bi = 0ULL}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_THREAD_CORE_COUNT,
-   PRM_NAME_THREAD_CORE_COUNT,
-   (PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FLASHBACK_TIMEOUT,
-   PRM_NAME_FLASHBACK_TIMEOUT,
-   (PRM_FOR_CLIENT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 300}},
-   {false, {.i = 0}},
-   {false, {.i = 3600}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FLASHBACK_MAX_TRANSACTION,
-   PRM_NAME_FLASHBACK_MAX_TRANSACTION,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = INT_MAX}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_FLASHBACK_WIN_SIZE,
-   PRM_NAME_FLASHBACK_WIN_SIZE,
-   (PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_USE_USER_HOSTS,
-   PRM_NAME_USE_USER_HOSTS,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_QMGR_MAX_QUERY_PER_TRAN,
-   PRM_NAME_QMGR_MAX_QUERY_PER_TRAN,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = SHRT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_REGEXP_ENGINE,
-   PRM_NAME_REGEXP_ENGINE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = cubregex::engine_type::LIB_RE2}},
-   {false, {.i = cubregex::engine_type::LIB_RE2}},
-   {false, {.i = cubregex::engine_type::LIB_RE2}},
-   {false, {.i = cubregex::engine_type::LIB_CPPSTD}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ORACLE_COMPAT_NUMBER_BEHAVIOR,
-   PRM_NAME_ORACLE_COMPAT_NUMBER_BEHAVIOR,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_FOR_PL_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_TCP_PING_HOSTS,
-   PRM_NAME_HA_TCP_PING_HOSTS,
-   (PRM_FOR_CLIENT | PRM_RELOADABLE | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_PING_TIMEOUT,
-   PRM_NAME_HA_PING_TIMEOUT,
-   (PRM_FOR_CLIENT | PRM_RELOADABLE | PRM_FOR_HA | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   /* NOTE: It is difficult to determine an accurate default value for TCP connection timeout, so the default value of the connection_time system parameter is followed. */
-   {false, {.i = 5}},
-   {false, {.i = 5}},
-   {false, {.i = INT_MAX / 1000 /* divided by msecs */ }},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STATDUMP_FORCE_ADD_INT_MAX,
-   PRM_NAME_STATDUMP_FORCE_ADD_INT_MAX,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PL_TRANSACTION_CONTROL,
-   PRM_NAME_PL_TRANSACTION_CONTROL,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_SQL_LOG_PATH,
-   PRM_NAME_HA_SQL_LOG_PATH,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = NULL}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_VACUUM_OVFP_CHECK_DURATION,
-   PRM_NAME_VACUUM_OVFP_CHECK_DURATION,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 45000}},
-   {false, {.i = 45000}},
-   {false, {.i = 600000}},
-   {false, {.i = 1 /* 1 min */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_msec_to_sec,
-   (DUP_PRM_FUNC) prm_sec_to_msec},
-  {PRM_ID_VACUUM_OVFP_CHECK_THRESHOLD,
-   PRM_NAME_VACUUM_OVFP_CHECK_THRESHOLD,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 2}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* The DEDUPLICATE index feature was removed; the value is accepted and ignored. */
-  {PRM_ID_DEDUPLICATE_KEY_LEVEL,
-   PRM_NAME_DEDUPLICATE_KEY_LEVEL,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_USER_CHANGE | PRM_DEPRECATED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   {false, {.i = 14}},
-   {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HA_SQL_LOG_MAX_COUNT,
-   PRM_NAME_HA_SQL_LOG_MAX_COUNT,
-   (PRM_FOR_CLIENT | PRM_FOR_HA),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 2}},
-   {false, {.i = 2}},
-   {false, {.i = 5}},
-   {false, {.i = 2}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_RECOVERY_REDO_MINIMUM_JOB_COUNT,
-   PRM_NAME_RECOVERY_REDO_MINIMUM_JOB_COUNT,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100}},
-   {false, {.i = 100}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_RECOVERY_REDO_JOB_PERIOD_IN_SECS,
-   PRM_NAME_RECOVERY_REDO_JOB_PERIOD_IN_SECS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ENABLE_MEMORY_MONITORING,
-   PRM_NAME_ENABLE_MEMORY_MONITORING,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_SUBQUERY_CACHE_SIZE,
-   PRM_NAME_MAX_SUBQUERY_CACHE_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 2 * 1024 * 1024 /* 2 MB */ }},
-   {false, {.bi = 2 * 1024 * 1024 /* 2 MB */ }},
-   {false, {.bi = 16 * 1024 * 1024 /* 16 MB */ }},
-   {false, {.bi = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STORED_PROCEDURE,
-   PRM_NAME_STORED_PROCEDURE,
-   (PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_RELOADABLE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STORED_PROCEDURE_PORT,
-   PRM_NAME_STORED_PROCEDURE_PORT,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 65535}}, {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STORED_PROCEDURE_JVM_OPTIONS,
-   PRM_NAME_STORED_PROCEDURE_JVM_OPTIONS,
-   (PRM_FOR_SERVER),
-   PRM_STRING,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.str = (char *) ""}},
-   {false, {.str = (char *) ""}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STORED_PROCEDURE_DEBUG,
-   PRM_NAME_STORED_PROCEDURE_DEBUG,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STORED_PROCEDURE_UDS,
-   PRM_NAME_STORED_PROCEDURE_UDS,
-   (PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STORED_PROCEDURE_DUMP_ICODE,
-   PRM_NAME_STORED_PROCEDURE_DUMP_ICODE,
-   (PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_PL_CONTEXT),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STORED_PROCEDURE_RETURN_NUMERIC_SIZE,
-   PRM_NAME_STORED_PROCEDURE_RETURN_NUMERIC_SIZE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN | PRM_DEPRECATED),
-   PRM_INTEGER_LIST,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.integer_list = (int *) prm_stored_procedure_return_numeric_size_default_arr}},
-   {false, {.integer_list = NULL}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DBLINK_AUTO_COMMIT,
-   PRM_NAME_DBLINK_AUTO_COMMIT,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ENABLE_JVM_HEAP_DUMP,
-   PRM_NAME_ENABLE_JVM_HEAP_DUMP,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-#if defined(NDEBUG)
-   {false, {.b = false}},
-   {false, {.b = false}},
-#else
-   {false, {.b = true}},
-   {false, {.b = true}},
-#endif
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PARALLELISM,
-   PRM_NAME_PARALLELISM,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 4}},
-   {false, {.i = 4}},
-   {false, {.i = PRM_MAX_PARALLELISM}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_PARALLEL_WORKERS,
-   PRM_NAME_MAX_PARALLEL_WORKERS,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 100}},
-   {false, {.i = 100}},
-   {false, {.i = 1000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PARALLEL_SCAN_PAGE_THRESHOLD,
-   PRM_NAME_PARALLEL_SCAN_PAGE_THRESHOLD,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 256}},
-   {false, {.i = 256}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PARALLEL_INDEX_SCAN_PAGE_THRESHOLD,
-   PRM_NAME_PARALLEL_INDEX_SCAN_PAGE_THRESHOLD,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 32}},
-   {false, {.i = 32}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PARALLEL_HASH_JOIN_PAGE_THRESHOLD,
-   PRM_NAME_PARALLEL_HASH_JOIN_PAGE_THRESHOLD,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 256}},
-   {false, {.i = 256}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PARALLEL_SORT_PAGE_THRESHOLD,
-   PRM_NAME_PARALLEL_SORT_PAGE_THRESHOLD,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 256}},
-   {false, {.i = 256}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* CBRD-27235: index build sort parameters, independent of the query sort (sort_buffer_size,
-   * parallel_sort_page_threshold). index_build_parallelism = -1 follows the parallelism parameter. */
-  {PRM_ID_INDEX_BUILD_BUFFER_SIZE,
-   PRM_NAME_INDEX_BUILD_BUFFER_SIZE,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 4096}},
-   {false, {.i = 4096}},
-   NULL_SYSPRM_PARAM_VALUE, {false, {.i = 4}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) prm_size_to_io_pages,
-   (DUP_PRM_FUNC) prm_io_pages_to_size},
-  {PRM_ID_INDEX_BUILD_PARALLELISM,
-   PRM_NAME_INDEX_BUILD_PARALLELISM,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = -1}},
-   {false, {.i = -1}},
-   {false, {.i = PRM_MAX_PARALLELISM}},
-   {false, {.i = -1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PARALLEL_INDEX_BUILD_PAGE_THRESHOLD,
-   PRM_NAME_PARALLEL_INDEX_BUILD_PAGE_THRESHOLD,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 2048}},
-   {false, {.i = 2048}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PARALLEL_MERGE_JOIN,
-   PRM_NAME_PARALLEL_MERGE_JOIN,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE, NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_INDEX_SORT_METHOD,
-   PRM_NAME_INDEX_SORT_METHOD,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_KEYWORD,
-   PRM_CLEAR_DYNAMIC_FLAG,
-#if !defined(NDEBUG)
-   {false, {.i = INDEX_SORT_METHOD_AUTO}},
-   {false, {.i = INDEX_SORT_METHOD_AUTO}},
-#else
-   {false, {.i = INDEX_SORT_METHOD_COMPARE}},
-   {false, {.i = INDEX_SORT_METHOD_COMPARE}},
-#endif
-   {false, {.i = INDEX_SORT_METHOD_COMPARE}}, {false, {.i = INDEX_SORT_METHOD_AUTO}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* CBRD-27236: the most temp files a merge pass of the index build sort reads from, which is otherwise half the
-   * sort buffer in pages. The default 256 bounds the temp space of a build whose runs are short: a key longer than a
-   * page makes runs of a page, and each temp file takes at least a sector, so with no cap a 64M sort buffer can
-   * reserve a sector for each of 2,048 files. The data sectors of the heap bound the files as well, so that they
-   * reserve no more space than the heap takes; the workers of a parallel build each take their share of the sectors.
-   * The cap changes nothing while the runs are no more than 256, and beyond it adds a pass, which writes and reads
-   * the sort data once more. 0 sets no cap. A lower cap also suits a device whose reads slow down to a third or less
-   * when thousands of runs are read by turns, such as a volume of about 1,000 read IOPS (see
-   * btsort_get_num_half_tmpfiles ()). Changeable on-line, for the CREATE INDEX statements that follow. */
-  {PRM_ID_INDEX_BUILD_MERGE_FANIN,
-   PRM_NAME_INDEX_BUILD_MERGE_FANIN,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 256}},
-   {false, {.i = 256}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_KEEPALIVE_IDLE,
-   PRM_NAME_TCP_KEEPALIVE_IDLE,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 300 /* 5 min */ }},
-   {false, {.i = 300 /* 5 min */ }},
-   {false, {.i = 60 * 60 * 24 * 365 /* 1 year */ }},
-   {false, {.i = 60 /* 1 min */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_KEEPALIVE_INTERVAL,	/* probe interval */
-   PRM_NAME_TCP_KEEPALIVE_INTERVAL,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 300 /* 5 min */ }},
-   {false, {.i = 300 /* 5 min */ }},
-   {false, {.i = 60 * 60 * 24 * 365 /* 1 year */ }},
-   {false, {.i = 60 /* 1 min */ }},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_TCP_KEEPALIVE_COUNT,	/* retry count */
-   PRM_NAME_TCP_KEEPALIVE_COUNT,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 3}},
-   {false, {.i = 3}},
-   {false, {.i = 32}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_REQUEST_WORKER,
-   PRM_NAME_MAX_REQUEST_WORKER,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-#if defined (SERVER_MODE)
-   {false, {.i = CSS_MAX_CLIENT_COUNT}},
-   {false, {.i = CSS_MAX_CLIENT_COUNT}},
-   {false, {.i = CSS_MAX_CLIENT_COUNT}},
-   {false, {.i = (int) cubthread::system_core_count ()}},
-#else
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 1}},
-#endif
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MAX_REQUEST_CONCURRENCY,
-   PRM_NAME_MAX_REQUEST_CONCURRENCY,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-#if defined (SERVER_MODE)
-   {false, {.i = (int) cubthread::system_core_count () * PRM_REQUEST_CONCURRENCY_PER_CORE}},
-   {false, {.i = (int) cubthread::system_core_count () * PRM_REQUEST_CONCURRENCY_PER_CORE}},
-   {false, {.i = CSS_MAX_CLIENT_COUNT}},
-   {false, {.i = (int) cubthread::system_core_count ()}},
-#else
-   {false, {.i = 1}},
-   {false, {.i = 1}},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.i = 1}},
-#endif
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSS_MAX_CONNECTION_WORKER,
-   PRM_NAME_CSS_MAX_CONNECTION_WORKER,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-#if defined (SERVER_MODE)
-   {false, {.i = prm_default_max_connection_worker ()}},
-   {false, {.i = prm_default_max_connection_worker ()}},
-   {false, {.i = (int) cubthread::system_core_count ()}},
-#else
-   /* TODO: unused - the connection pool is server-only; to be removed */
-   {false, {.i = 2}},
-   {false, {.i = 2}},
-   NULL_SYSPRM_PARAM_VALUE,
-#endif
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSS_MIN_CONNECTION_WORKER,
-   PRM_NAME_CSS_MIN_CONNECTION_WORKER,
-   (PRM_FOR_SERVER | PRM_OBSOLETED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSS_AUTO_SCALING_WINDOW_SIZE,
-   PRM_NAME_CSS_AUTO_SCALING_WINDOW_SIZE,
-   (PRM_FOR_SERVER | PRM_OBSOLETED),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSS_RECV_BUDGET_PER_CONNECTION,
-   PRM_NAME_CSS_RECV_BUDGET_PER_CONNECTION,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 16 * 1024}},	/* 16KB */
-   {false, {.i = 16 * 1024}},	/* 16KB */
-   {false, {.i = 1 * 1024 * 1024 * 1024}},	/* 1GB */
-   {false, {.i = 0}},		/* no limit */
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSS_SEND_BUDGET_PER_CONNECTION,
-   PRM_NAME_CSS_SEND_BUDGET_PER_CONNECTION,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 32 * 1024}},	/* 32KB */
-   {false, {.i = 32 * 1024}},	/* 32KB */
-   {false, {.i = 1 * 1024 * 1024 * 1024}},	/* 1GB */
-   {false, {.i = 0}},		/* no limit */
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_CSS_SEND_QUEUE_ROOM_WAIT_MSECS,
-   PRM_NAME_CSS_SEND_QUEUE_ROOM_WAIT_MSECS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   /* 1 s: normal waits under a starved drain measured 0.6-10.8 ms */
-   {false, {.i = 1000}},
-   {false, {.i = 1000}},
-   /* connection_timeout's default: the waiter may hold a heap page latch, so it should not outwait a stalled peer */
-   {false, {.i = 5000}},
-   {false, {.i = 0}},		/* 0: close the connection at once, without waiting */
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PAGE_LATCH_TIMEOUT_IN_MSECS,
-   PRM_NAME_PAGE_LATCH_TIMEOUT_IN_MSECS,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 300 * 1000}},
-   {false, {.i = 300 * 1000}},
-   {false, {.i = 3000 * 1000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MEMOIZE_MEMORY_LIMIT,
-   PRM_NAME_MEMOIZE_MEMORY_LIMIT,
-   (PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 2 * 1024 * 1024 /* 2 MB */ }},
-   {false, {.bi = 2 * 1024 * 1024 /* 2 MB */ }},
-   NULL_SYSPRM_PARAM_VALUE,
-   {false, {.bi = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HOSTVAR_PEEKING,
-   PRM_NAME_HOSTVAR_PEEKING,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_DEFAULT_HISTOGRAM_BUCKET_COUNT,
-   PRM_NAME_DEFAULT_HISTOGRAM_BUCKET_COUNT,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 300}},
-   {false, {.i = 300}},
-   {false, {.i = 1000}},
-   {false, {.i = 4}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_LOG_POSTPONE_CACHE_SIZE,
-   PRM_NAME_LOG_POSTPONE_CACHE_SIZE,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 512}},
-   {false, {.i = 512}},
-   {false, {.i = 4096}},
-   {false, {.i = 4}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_UPDATE_STATISTICS_UPDATE_HISTOGRAM,
-   PRM_NAME_UPDATE_STATISTICS_UPDATE_HISTOGRAM,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HARDWARE_AFFINITY,
-   PRM_NAME_HARDWARE_AFFINITY,
-   (PRM_FOR_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BESTSPACE_SHARD_COUNT,
-   PRM_NAME_BESTSPACE_SHARD_COUNT,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 8}},
-   {false, {.i = 8}},
-   {false, {.i = 28}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BESTSPACE_DISTRIBUTED_INSERT,
-   PRM_NAME_BESTSPACE_DISTRIBUTED_INSERT,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_BESTSPACE_CACHE_COUNT,
-   PRM_NAME_BESTSPACE_CACHE_COUNT,
-   (PRM_FOR_SERVER | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 40}},
-   {false, {.i = 40}},
-   {false, {.i = 128}},
-   {false, {.i = 10}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_AUTO_INCREMENT_CACHE_SIZE,
-   PRM_NAME_AUTO_INCREMENT_CACHE_SIZE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 20}},
-   {false, {.i = 20}},
-   {false, {.i = 1000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_ENABLE_LAZY_PREDICATE_READ,
-   PRM_NAME_ENABLE_LAZY_PREDICATE_READ,
-   (PRM_FOR_SERVER | PRM_HIDDEN | PRM_USER_CHANGE),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STATISTICS_SAMPLING_THRESHOLD_PAGES,
-   PRM_NAME_STATISTICS_SAMPLING_THRESHOLD_PAGES,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_STATISTICS_SAMPLE_PAGES,
-   PRM_NAME_STATISTICS_SAMPLE_PAGES,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 10000}},
-   {false, {.i = 10000}},
-   {false, {.i = 10000000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* PRM_FOR_QRY_STRING: a session that turns this on plans a statement again by its bound values and compiles the
-   * cache entry again with that plan (do_replan_statement_with_bind_peek ()).  Without the parameter in the XASL
-   * cache key that entry was the one the sessions with the default setting share, and they went on with a plan made
-   * for another session's values (CBRD-28659).  Only a value other than the default is appended to the key, so the
-   * sessions that turn it on share their entries among themselves, as the statements with a BIND_SENSITIVE hint do. */
-  {PRM_ID_PLAN_CACHE_BIND_SENSITIVITY,
-   PRM_NAME_PLAN_CACHE_BIND_SENSITIVITY,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* Optimizer cost unit prices (CBRD-27126). The optimizer runs on the client, so these are
-   * PRM_FOR_CLIENT and take effect from the next compilation after SET SYSTEM PARAMETERS.
-   * PRM_FOR_QRY_STRING puts a tuned value into the XASL cache key (like max_hash_list_scan_size):
-   * without it a session that changes a price keeps hitting plans another session -- or its own
-   * past -- compiled under the old prices, and a new session inherits them. Only values that
-   * differ from the default are appended, so an untouched configuration keeps its cache keys.
-   * Every default is the literal query_planner.c used to hard-code, so an untouched
-   * configuration prices plans exactly as before. cost_seq_page is the unit of the model
-   * (one sequential page read = 1.0); tune the others as ratios to it. The per-tuple CPU
-   * price is an integer reciprocal, cost_cpu_tuples_per_page = 400 ("one page read costs as
-   * much as handling 400 tuples"), because the former literal 0.0025 has no exact float and
-   * 1.0 / 400 reproduces that double bit for bit; a float parameter would have shifted every
-   * cost by 2e-8 and flipped .5 roundings in plan dumps. Its lower bound is 1 (a divisor).
-   * A lower bound of 0 is allowed on the page prices, as in PostgreSQL, to price a term as
-   * free. cost_effective_cache_pages is a floor of the cache the optimizer assumes: the
-   * server's data_buffer_pages is used when larger (CBRD-27474), so 0 or a small value does not
-   * lower the cache below the buffer. It is denominated in pages (not bytes) so the default
-   * equals the former 32768 on every page size. */
-  {PRM_ID_COST_SEQ_PAGE,
-   PRM_NAME_COST_SEQ_PAGE,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 1.0f}},
-   {false, {.f = 1.0f}},
-   {false, {.f = 100000.0f}},
-   {false, {.f = 0.0f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COST_RANDOM_PAGE,
-   PRM_NAME_COST_RANDOM_PAGE,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_FLOAT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.f = 1.0f}},
-   {false, {.f = 1.0f}},
-   {false, {.f = 100000.0f}},
-   {false, {.f = 0.0f}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COST_CPU_TUPLES_PER_PAGE,
-   PRM_NAME_COST_CPU_TUPLES_PER_PAGE,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 400}},
-   {false, {.i = 400}},
-   {false, {.i = 100000000}},
-   {false, {.i = 1}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COST_EFFECTIVE_CACHE_PAGES,
-   PRM_NAME_COST_EFFECTIVE_CACHE_PAGES,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 32768}},
-   {false, {.i = 32768}},
-   {false, {.i = INT_MAX}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_COST_HEAP_FETCH_PER_OID,
-   PRM_NAME_COST_HEAP_FETCH_PER_OID,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 5}},
-   {false, {.i = 5}},
-   {false, {.i = 100000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* bind-value plan variants (CBRD-27490): how many distinct plans a query may learn for its
-   * bind values; 0 turns the feature off. The client-side compile chooses among them. */
-  {PRM_ID_PLAN_CACHE_BIND_VARIANTS,
-   PRM_NAME_PLAN_CACHE_BIND_VARIANTS,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 5}},
-   {false, {.i = 5}},
-   {false, {.i = 32}},		/* BIND_VARIANT_MAX_COMPILES */
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_HASH_JOIN_RUNTIME_FILTER,
-   PRM_NAME_HASH_JOIN_RUNTIME_FILTER,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* row snapshot (CBRD-27478): the most rows the optimizer reads from a table for the constant
-   * filters of a node joined by an equality while it plans -- a filter that selects more keeps
-   * the histogram estimate; 0, the default, reads only for a statement hinted ROW_SNAPSHOT. In
-   * the query string of a SELECT because it changes plans; the cache key of a server-side UPDATE /
-   * DELETE carries the ROW_SNAPSHOT / NO_ROW_SNAPSHOT hints but not this parameter, as for every
-   * PRM_FOR_QRY_STRING parameter. */
-  {PRM_ID_ROW_SNAPSHOT_MAX_ROWS,
-   PRM_NAME_ROW_SNAPSHOT_MAX_ROWS,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = 10000}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_NUMERIC_EMPTY_STRING_AS_NULL,
-   PRM_NAME_NUMERIC_EMPTY_STRING_AS_NULL,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_QRY_STRING | PRM_FORCE_SERVER | PRM_FOR_PL_CONTEXT | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* whether a client of a broker may switch users with the login () method. The password is in the statement text,
-   * so only tests use it; a test harness that turns it on also gets the user back when the CAS restarts.
-   * Not changeable on-line: a client must not be able to turn it on for itself. */
-  {PRM_ID_ALLOW_LOGIN_METHOD_ON_BROKER,
-   PRM_NAME_ALLOW_LOGIN_METHOD_ON_BROKER,
-   (PRM_FOR_CLIENT | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_MVCC_REEVALUATE_AT_FORCE,
-   PRM_NAME_MVCC_REEVALUATE_AT_FORCE,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* a logged parallel index build lets the shard workers put the leaves and the leader append their page logs;
-   * off, the leader puts the leaves of one merged run itself. Changeable on-line, for the builds that follow. */
-  {PRM_ID_INDEX_BUILD_PARALLEL_LEAF,
-   PRM_NAME_INDEX_BUILD_PARALLEL_LEAF,
-   (PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = true}},
-   {false, {.b = true}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* account policy (CBRD-28363): on, a user cannot be created or left without a password, and a password given in
-   * plain text to CREATE USER / ALTER USER / db_set_password must satisfy au_check_password_policy (). The client
-   * takes the server's value, so a client cubrid.conf cannot turn it off; not changeable on-line. */
-  {PRM_ID_ENABLE_ACCOUNT_POLICY,
-   PRM_NAME_ENABLE_ACCOUNT_POLICY,
-   (PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_OOS_TRIGGER_THRESHOLD,
-   PRM_NAME_OOS_TRIGGER_THRESHOLD,
-   (PRM_FOR_SERVER),
-   PRM_BIGINT,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.bi = 0}},
-   {false, {.bi = 0}},
-   {false, {.bi = IO_MAX_PAGE_SIZE}},
-   {false, {.bi = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* Temporary test switch for replication-option validation, filtering and schema output.
-   * Disabled by default for existing tests; HA tests must enable it explicitly.
-   * Disabling it also restores PRIMARY KEY-only selection for row replication.
-   * The db_class view includes is_replication_class only when enabled at view creation/rebuild time.
-   * Stored class flags remain unchanged.
-   * Not changeable on-line; clients use the server value after connecting. */
-  {PRM_ID_HA_ENABLE_REPLICATION_OPTION,
-   PRM_NAME_HA_ENABLE_REPLICATION_OPTION,
-   (PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER | PRM_HIDDEN),
-   PRM_BOOLEAN,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.b = false}},
-   {false, {.b = false}},
-   NULL_SYSPRM_PARAM_VALUE,
-   NULL_SYSPRM_PARAM_VALUE,
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* eager receive: the transaction thread waits on its socket for the next request; 0 disables */
-  {PRM_ID_CSS_EAGER_RECEIVE_WINDOW_IN_MSECS,
-   PRM_NAME_CSS_EAGER_RECEIVE_WINDOW_IN_MSECS,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 2}},
-   {false, {.i = 2}},
-   {false, {.i = 50}},
-   {false, {.i = 0}},		/* 0 disables */
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  {PRM_ID_PLAN_CACHE_BIND_STATS_CHECK_INTERVAL,
-   PRM_NAME_PLAN_CACHE_BIND_STATS_CHECK_INTERVAL,
-   (PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 60}},
-   {false, {.i = 60}},
-   {false, {.i = 86400}},
-   {false, {.i = 0}},		/* 0: check at every fingerprint */
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
-  /* The transaction table keeps this many indices for 2PC branches that are prepared and wait for their decision,
-   * on top of the max_clients connections. 0 takes 20 percent of max_clients (at least 1); see NUM_PREPARED_TRANS. */
-  {PRM_ID_MAX_PREPARED_TRANSACTIONS,
-   PRM_NAME_MAX_PREPARED_TRANSACTIONS,
-   (PRM_FOR_SERVER),
-   PRM_INTEGER,
-   PRM_CLEAR_DYNAMIC_FLAG,
-   {false, {.i = 0}},
-   {false, {.i = 0}},
-   {false, {.i = CSS_MAX_CLIENT_COUNT}},
-   {false, {.i = 0}},
-   (char *) NULL,
-   (DUP_PRM_FUNC) NULL,
-   (DUP_PRM_FUNC) NULL},
+/* sorted: the order check below runs on it when compiling, and sysprm_find_id () binary-searches it */
+static constexpr const char *prm_Names[] = {
+#define SYSPRM_DEF(id, name, ...) name,
+#include "system_parameter.def"
+#undef SYSPRM_DEF
 };
 
-/* The PL server (cub_pl) is a separate Java process that hard-codes the ordinals of the
- * parameters it needs, in pl_engine/pl_server/src/main/java/com/cubrid/jsp/SysParam.java.
- * xsysprm_get_pl_context_parameters () keys every parameter it sends by its prm_Def[] index,
- * so inserting or removing a parameter above any of these silently shifts the ordinal the PL
- * server is looking for: the lookup misses, Context.getSystemParameterBool () returns null and
- * unboxing it aborts every stored procedure compile. Keep the two lists in step - if one of
- * these fires, fix SysParam.java, not the assertion. */
-static_assert (PRM_ID_ORACLE_STYLE_EMPTY_STRING == 95, "update SysParam.java");
-static_assert (PRM_ID_COMPAT_NUMERIC_DIVISION_SCALE == 100, "update SysParam.java");
-static_assert (PRM_ID_INTL_NUMBER_LANG == 193, "update SysParam.java");
-static_assert (PRM_ID_INTL_DATE_LANG == 194, "update SysParam.java");
-static_assert (PRM_ID_INTL_COLLATION == 206, "update SysParam.java");
-static_assert (PRM_ID_TIMEZONE == 249, "update SysParam.java");
-static_assert (PRM_ID_ORACLE_COMPAT_NUMBER_BEHAVIOR == 334, "update SysParam.java");
-static_assert (PRM_ID_STORED_PROCEDURE_DUMP_ICODE == 353, "update SysParam.java");
-static_assert (PRM_ID_NUMERIC_EMPTY_STRING_AS_NULL == 403, "update SysParam.java");
+static constexpr char
+sysprm_lower (char c)
+{
+  return (c >= 'A' && c <= 'Z') ? (char) (c - 'A' + 'a') : c;
+}
+
+/* the order of system_parameter.def: names compared without case */
+static constexpr int
+sysprm_compare_names (const char *a, const char *b)
+{
+  while (*a != '\0' && sysprm_lower (*a) == sysprm_lower (*b))
+    {
+      a++;
+      b++;
+    }
+  return (unsigned char) sysprm_lower (*a) - (unsigned char) sysprm_lower (*b);
+}
+
+static constexpr bool
+sysprm_names_are_in_order ()
+{
+  for (int i = 1; i < PRM_ID_COUNT; i++)
+    {
+      if (sysprm_compare_names (prm_Names[i - 1], prm_Names[i]) >= 0)
+	{
+	  return false;
+	}
+    }
+  return true;
+}
+
+static_assert (sysprm_names_are_in_order (), "system_parameter.def: put the entry where its name sorts, case ignored");
+
+/* exactly, as the PL server looks names up */
+static constexpr bool
+sysprm_has_name (const char *name)
+{
+  for (const char *prm_name : prm_Names)
+    {
+      const char *a = prm_name, *b = name;
+
+      while (*a != '\0' && *a == *b)
+	{
+	  a++;
+	  b++;
+	}
+      if (*a == *b)
+	{
+	  return true;
+	}
+    }
+  return false;
+}
+
+/* names the PL server looks up (pl_engine/pl_server/src/main/java/com/cubrid/jsp/SysParam.java), kept in step here */
+static_assert (sysprm_has_name ("oracle_style_empty_string"), "update SysParam.java");
+static_assert (sysprm_has_name ("compat_numeric_division_scale"), "update SysParam.java");
+static_assert (sysprm_has_name ("intl_number_lang"), "update SysParam.java");
+static_assert (sysprm_has_name ("intl_date_lang"), "update SysParam.java");
+static_assert (sysprm_has_name ("intl_collation"), "update SysParam.java");
+static_assert (sysprm_has_name ("timezone"), "update SysParam.java");
+static_assert (sysprm_has_name ("oracle_compat_number_behavior"), "update SysParam.java");
+static_assert (sysprm_has_name ("stored_procedure_dump_icode"), "update SysParam.java");
+static_assert (sysprm_has_name ("numeric_empty_string_as_null"), "update SysParam.java");
+
+/* the id of the parameter named name (case ignored), or PRM_ID_COUNT for an unknown or NULL name */
+static PARAM_ID
+sysprm_find_id (const char *name)
+{
+  if (name == NULL)
+    {
+      return PRM_ID_COUNT;
+    }
+
+  const auto less = [] (const char *a, const char *b) { return sysprm_compare_names (a, b) < 0; };
+  const auto it = std::lower_bound (std::begin (prm_Names), std::end (prm_Names), name, less);
+
+  if (it == std::end (prm_Names) || less (name, *it))
+    {
+      return PRM_ID_COUNT;
+    }
+  return (PARAM_ID) (it - std::begin (prm_Names));
+}
+/* *INDENT-ON* */
 
 SYSPRM_INDIRECT_POS prm_Def_session_idx[DIM (prm_Def)];
 
@@ -5977,40 +504,33 @@ static const int prm_Def_size = (int) (DIM (prm_Def));
 static int num_session_parameters = 0;
 #define NUM_SESSION_PRM num_session_parameters
 
-static const int *PARAM_VALUE_SHARE[] = {
-  /*  This mapping table is intended to list other system parameters that need to share the same value 
-   * when a specific system parameter is modified.
-   * Rules:
-   * 1) The first column of each row represents the number of columns in that row, excluding itself.
-   * 2) Except for the last row, each row must contain at least 3 columns (i.e., the count and at least two PARAM_IDs).
-   * 3) All columns in a row, except the first one, must be sorted in ascending order.
-   * 4) The columns from the second onward in each row contain PARAM_ID values.
-   * 5) The PARAM_IDs in each row must be consecutive. If they are not, adjust the PARAM_ID enum order and the definition order in prm_Def.
-   * 6) The last row must be NULL.   
-   *
-   * For the logic behind these rules, refer to the sysprm_check_id_order() function.
-   */
-  // (int[]){n, V1, V2, ..., Vn},
-  (int[]) {2, PRM_ID_SR_NBUFFERS, PRM_ID_SORT_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_PB_NBUFFERS, PRM_ID_PAGE_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_BT_OID_NBUFFERS, PRM_ID_BT_OID_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_LK_TIMEOUT_SECS, PRM_ID_LK_TIMEOUT},
-  (int[]) {2, PRM_ID_LOG_NBUFFERS, PRM_ID_LOG_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_LOG_CHECKPOINT_NPAGES, PRM_ID_LOG_CHECKPOINT_SIZE},
-  (int[]) {2, PRM_ID_LOG_CHECKPOINT_INTERVAL_SECS, PRM_ID_LOG_CHECKPOINT_INTERVAL},
-  (int[]) {2, PRM_ID_INDEX_SCAN_KEY_BUFFER_PAGES, PRM_ID_INDEX_SCAN_KEY_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_PAGE_BG_FLUSH_INTERVAL_MSECS, PRM_ID_PAGE_BG_FLUSH_INTERVAL},
-  (int[]) {2, PRM_ID_MAX_FLUSH_PAGES_PER_SECOND, PRM_ID_MAX_FLUSH_SIZE_PER_SECOND},
-  (int[]) {2, PRM_ID_PB_SYNC_ON_NFLUSH, PRM_ID_PB_SYNC_ON_FLUSH_SIZE},
-  (int[]) {2, PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS, PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL},
-  (int[]) {2, PRM_ID_SQL_TRACE_SLOW_MSECS, PRM_ID_SQL_TRACE_SLOW},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE, PRM_ID_STORED_PROCEDURE},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_PORT, PRM_ID_STORED_PROCEDURE_PORT},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_JVM_OPTIONS, PRM_ID_STORED_PROCEDURE_JVM_OPTIONS},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_DEBUG, PRM_ID_STORED_PROCEDURE_DEBUG},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_UDS, PRM_ID_STORED_PROCEDURE_UDS},
-  NULL,				/* end of array */
+/* *INDENT-OFF* */
+/* two names of one setting, the old one and the one that replaced it: setting either sets both */
+static const struct
+{
+  PARAM_ID old_id;
+  PARAM_ID new_id;
+} prm_Same_value_pairs[] = {
+  {PRM_ID_SR_NBUFFERS, PRM_ID_SORT_BUFFER_SIZE},
+  {PRM_ID_PB_NBUFFERS, PRM_ID_PAGE_BUFFER_SIZE},
+  {PRM_ID_BT_OID_NBUFFERS, PRM_ID_BT_OID_BUFFER_SIZE},
+  {PRM_ID_LK_TIMEOUT_SECS, PRM_ID_LK_TIMEOUT},
+  {PRM_ID_LOG_NBUFFERS, PRM_ID_LOG_BUFFER_SIZE},
+  {PRM_ID_LOG_CHECKPOINT_NPAGES, PRM_ID_LOG_CHECKPOINT_SIZE},
+  {PRM_ID_LOG_CHECKPOINT_INTERVAL_SECS, PRM_ID_LOG_CHECKPOINT_INTERVAL},
+  {PRM_ID_INDEX_SCAN_KEY_BUFFER_PAGES, PRM_ID_INDEX_SCAN_KEY_BUFFER_SIZE},
+  {PRM_ID_PAGE_BG_FLUSH_INTERVAL_MSECS, PRM_ID_PAGE_BG_FLUSH_INTERVAL},
+  {PRM_ID_MAX_FLUSH_PAGES_PER_SECOND, PRM_ID_MAX_FLUSH_SIZE_PER_SECOND},
+  {PRM_ID_PB_SYNC_ON_NFLUSH, PRM_ID_PB_SYNC_ON_FLUSH_SIZE},
+  {PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS, PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL},
+  {PRM_ID_SQL_TRACE_SLOW_MSECS, PRM_ID_SQL_TRACE_SLOW},
+  {PRM_ID_JAVA_STORED_PROCEDURE, PRM_ID_STORED_PROCEDURE},
+  {PRM_ID_JAVA_STORED_PROCEDURE_PORT, PRM_ID_STORED_PROCEDURE_PORT},
+  {PRM_ID_JAVA_STORED_PROCEDURE_JVM_OPTIONS, PRM_ID_STORED_PROCEDURE_JVM_OPTIONS},
+  {PRM_ID_JAVA_STORED_PROCEDURE_DEBUG, PRM_ID_STORED_PROCEDURE_DEBUG},
+  {PRM_ID_JAVA_STORED_PROCEDURE_UDS, PRM_ID_STORED_PROCEDURE_UDS},
 };
+/* *INDENT-ON* */
 
 
 #if defined (CS_MODE)
@@ -6190,89 +710,28 @@ static const KEYVAL regexp_engine_words[] = {
 };
 /* *INDENT-ON* */
 
-static const char *compat_mode_values_PRM_ANSI_QUOTES[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME_ANSI_QUOTES
+/* *INDENT-OFF* */
+/* the value compat_mode gives a parameter in each mode; NULL sets its default */
+static const struct
+{
+  PARAM_ID id;
+  const char *value[COMPAT_ORACLE + 1];
+} prm_Compat_mode_values[] = {
+  /*                                         COMPAT_CUBRID, COMPAT_MYSQL, COMPAT_ORACLE */
+  {PRM_ID_ANSI_QUOTES,                      {NULL,          "no",         NULL}},
+  {PRM_ID_ORACLE_STYLE_EMPTY_STRING,        {NULL,          NULL,         "yes"}},
+  {PRM_ID_ORACLE_STYLE_OUTERJOIN,           {NULL,          NULL,         "yes"}},
+  {PRM_ID_PIPES_AS_CONCAT,                  {NULL,          "no",         NULL}},
+  /* Oracle's trigger correlation names are not yet supported. */
+  {PRM_ID_MYSQL_TRIGGER_CORRELATION_NAMES,  {NULL,          "yes",        NULL}},
+  {PRM_ID_REQUIRE_LIKE_ESCAPE_CHARACTER,    {NULL,          "yes",        NULL}},
+  {PRM_ID_NO_BACKSLASH_ESCAPES,             {NULL,          "no",         NULL}},
+  /* COMPAT_ORACLE: leave it in cubrid mode for now */
+  {PRM_ID_ADD_COLUMN_UPDATE_HARD_DEFAULT,   {NULL,          "yes",        NULL}},
+  {PRM_ID_RETURN_NULL_ON_FUNCTION_ERRORS,   {NULL,          "yes",        NULL}},
+  {PRM_ID_PLUS_AS_CONCAT,                   {"yes",         "no",         NULL}},
 };
-
-static const char *compat_mode_values_PRM_ORACLE_STYLE_EMPTY_STRING[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  NULL,				/* COMPAT_MYSQL */
-  "yes",			/* COMPAT_ORACLE */
-  PRM_NAME_ORACLE_STYLE_EMPTY_STRING
-};
-
-static const char *compat_mode_values_PRM_ORACLE_STYLE_OUTERJOIN[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  NULL,				/* COMPAT_MYSQL */
-  "yes",			/* COMPAT_ORACLE */
-  PRM_NAME_ORACLE_STYLE_OUTERJOIN
-};
-
-static const char *compat_mode_values_PRM_PIPES_AS_CONCAT[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME_PIPES_AS_CONCAT
-};
-
-/* Oracle's trigger correlation names are not yet supported. */
-static const char *compat_mode_values_PRM_MYSQL_TRIGGER_CORRELATION_NAMES[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME_MYSQL_TRIGGER_CORRELATION_NAMES
-};
-
-static const char *compat_mode_values_PRM_REQUIRE_LIKE_ESCAPE_CHARACTER[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME_REQUIRE_LIKE_ESCAPE_CHARACTER
-};
-
-static const char *compat_mode_values_PRM_NO_BACKSLASH_ESCAPES[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME_NO_BACKSLASH_ESCAPES
-};
-
-static const char *compat_mode_values_PRM_ADD_COLUMN_UPDATE_HARD_DEFAULT[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE: leave it in cubrid mode for now */
-  PRM_NAME_ADD_COLUMN_UPDATE_HARD_DEFAULT
-};
-
-static const char *compat_mode_values_PRM_RETURN_NULL_ON_FUNCTION_ERRORS[COMPAT_ORACLE + 2] = {
-  NULL,				/* COMPAT_CUBRID */
-  "yes",			/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME_RETURN_NULL_ON_FUNCTION_ERRORS
-};
-
-static const char *compat_mode_values_PRM_PLUS_AS_CONCAT[COMPAT_ORACLE + 2] = {
-  "yes",			/* COMPAT_CUBRID */
-  "no",				/* COMPAT_MYSQL */
-  NULL,				/* COMPAT_ORACLE */
-  PRM_NAME_PLUS_AS_CONCAT
-};
-
-static const char **compat_mode_values[] = {
-  compat_mode_values_PRM_ANSI_QUOTES,
-  compat_mode_values_PRM_ORACLE_STYLE_EMPTY_STRING,
-  compat_mode_values_PRM_ORACLE_STYLE_OUTERJOIN,
-  compat_mode_values_PRM_PIPES_AS_CONCAT,
-  compat_mode_values_PRM_MYSQL_TRIGGER_CORRELATION_NAMES,
-  compat_mode_values_PRM_REQUIRE_LIKE_ESCAPE_CHARACTER,
-  compat_mode_values_PRM_NO_BACKSLASH_ESCAPES,
-  compat_mode_values_PRM_ADD_COLUMN_UPDATE_HARD_DEFAULT,
-  compat_mode_values_PRM_RETURN_NULL_ON_FUNCTION_ERRORS,
-  compat_mode_values_PRM_PLUS_AS_CONCAT
-};
+/* *INDENT-ON* */
 
 static const int call_stack_dump_error_codes[] = {
   ER_GENERIC_ERROR,
@@ -6321,8 +780,7 @@ static const int call_stack_dump_error_codes[] = {
 typedef enum
 {
   PRM_PRINT_NONE = 0,
-  PRM_PRINT_NAME,
-  PRM_PRINT_ID
+  PRM_PRINT_NAME
 } PRM_PRINT_MODE;
 
 typedef enum
@@ -6336,6 +794,7 @@ static int prm_print (const SYSPRM_PARAM * prm, char *buf, size_t len, PRM_PRINT
 static int sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool reload,
 					  const int load_flags);
 static void prm_check_environment (void);
+static void prm_set_from_environment (SYSPRM_PARAM * prm);
 #if defined(_ENABLE_SYSTEM_PARAMS_CHECK_)
 static int prm_check_parameters (void);
 #endif
@@ -6363,8 +822,7 @@ static SYSPRM_PARAM *prm_find (const char *pname, const char *section);
 static const KEYVAL *prm_keyword (int val, const char *name, const KEYVAL * tbl, int dim);
 static void prm_tune_parameters (void);
 static int prm_compound_has_changed (SYSPRM_PARAM * prm, bool set_flag);
-static void prm_set_compound (SYSPRM_PARAM * param, const char **compound_param_values[], const int values_count,
-			      bool set_flag);
+static void prm_set_compat_mode_values (const SYSPRM_PARAM * compat_mode_prm, bool set_flag);
 static int prm_get_next_param_value (char **data, char **prm, char **value);
 static int sysprm_compare_values (SYSPRM_PARAM * prm);
 static void sysprm_set_sysprm_value_from_parameter (SYSPRM_VALUE * prm_value, SYSPRM_PARAM * prm);
@@ -6381,15 +839,22 @@ static void sysprm_update_flag_different (SYSPRM_PARAM * prm);
 static void sysprm_update_flag_allocated (SYSPRM_PARAM * prm);
 #endif
 static void sysprm_update_session_prm_flag_allocated (SESSION_PARAM * prm);
+static int sysprm_copy_session_param (SESSION_PARAM * dst, const SESSION_PARAM * src);
+static int sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from,
+					   const bool * filled);
+static PARAM_ID sysprm_next_session_param (int prm_id);
 
 static void sysprm_clear_sysprm_value (SYSPRM_VALUE * value, SYSPRM_DATATYPE datatype);
 static char *sysprm_pack_sysprm_value (char *ptr, SYSPRM_VALUE value, SYSPRM_DATATYPE datatype);
 static int sysprm_packed_sysprm_value_length (SYSPRM_VALUE value, SYSPRM_DATATYPE datatype, int offset);
 static char *sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE datatype);
+static char *sysprm_pack_named_value (char *ptr, PARAM_ID prm_id, SYSPRM_VALUE value);
+static int sysprm_packed_named_value_length (PARAM_ID prm_id, SYSPRM_VALUE value, int offset);
+static PARAM_ID sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value, PARAM_ID expected);
 
 static bool prm_set_default_internal (SYSPRM_PARAM * prm);
 static int sysprm_set_value_internal (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool duplicate);
-static const int *sysprm_find_shared_system_parameter (SYSPRM_PARAM * prm);
+static SYSPRM_PARAM *sysprm_find_same_value_partner (const SYSPRM_PARAM * prm);
 static void sysprm_release_replaced_value (void *value);
 static void sysprm_free_replaced_values (void);
 
@@ -6632,58 +1097,10 @@ sysprm_set_er_log_file (const char *db_name)
     }
 }
 
-#ifndef NDEBUG
-static void
-sysprm_check_id_order ()
-{
-  static bool is_initialized =[](){
-    int i, k;
-    const int *ptr;
-    assert (GET_PRM (0)->id == PRM_FIRST_ID);
-    for (i = 1; i < MAX_SYSTEM_PARAMS; i++)
-      {
-	assert (GET_PRM (i - 1)->id == ((GET_PRM (i)->id) - 1));
-	assert (GET_PRM (i)->id == (PARAM_ID) i);
-      }
-
-    for (i = 0; PARAM_VALUE_SHARE[i] != NULL; i++)
-      {
-	ptr = PARAM_VALUE_SHARE[i];
-	assert (ptr[0] >= 2);
-	for (k = 1; k < ptr[0]; k++)
-	  {
-	    assert (ptr[k] < ptr[k + 1]);
-	  }
-
-	if (i > 0)
-	  {
-	    assert (ptr[1] > PARAM_VALUE_SHARE[i - 1][1]);
-	  }
-      }
-
-    return true;
-  }
-  ();
-
-  assert (is_initialized == true);
-  /* Notice:
-   * This ensures the variable is not optimized away, even though it does not change the functional logic of the code
-   * Please do not delete the following two lines.
-   */
-  (void) is_initialized;	// Dummy Reference  
-  *(volatile bool *) &is_initialized;
-}
-#endif
-
-
 #if defined (CS_MODE)
 void
 sysprm_load_session_parameters ()
 {
-  int i;
-  int num_session_prms;
-  SESSION_PARAM *sprm = NULL;
-
   /* cache session parameters */
   if (cached_session_parameters != NULL)
     {
@@ -6691,23 +1108,9 @@ sysprm_load_session_parameters ()
       sysprm_free_session_parameters (&cached_session_parameters);
     }
   cached_session_parameters = sysprm_alloc_session_parameters ();
-  num_session_prms = 0;
-  for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
+  if (cached_session_parameters != NULL)
     {
-      if (PRM_IS_FOR_SESSION (GET_PRM (i)))
-	{
-	  assert (prm_Def_session_idx[i] == num_session_prms);
-	  sprm = &cached_session_parameters[num_session_prms++];
-	  sprm->prm_id = (PARAM_ID) i;
-	  sprm->flag = (GET_PRM (i)->dynamic_flag);
-	  sprm->datatype = GET_PRM (i)->datatype;
-	  sysprm_set_sysprm_value_from_parameter (&sprm->value, GET_PRM (i));
-	  sysprm_update_session_prm_flag_allocated (sprm);
-	}
-      else
-	{
-	  assert (prm_Def_session_idx[i] == -1);
-	}
+      (void) sysprm_fill_session_parameters (cached_session_parameters, NULL, NULL);
     }
 }
 #endif /* CS_MODE */
@@ -6733,10 +1136,6 @@ sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool 
   struct stat stat_buf;
   int r = NO_ERROR;
   char *s;
-
-#ifndef NDEBUG
-  sysprm_check_id_order ();
-#endif
 
   if (reload)
     {
@@ -6915,6 +1314,9 @@ sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool 
   for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
     {
       SYSPRM_PARAM *prm = GET_PRM (i);
+
+      /* the session tests read prm_Session_flags, so these flags must not change at run time */
+      assert ((prm->static_flag & SERVER_SESSION_MASK) == prm_Session_flags[i]);
       if (PRM_IS_FOR_SESSION (prm) && (!PRM_IS_FOR_CLIENT (prm) || !PRM_USER_CAN_CHANGE (prm)))
 	{
 	  /* session parameters can only be parameters for client that are changeable on-line */
@@ -7219,11 +1621,11 @@ prm_ini_take_ha_node_lists (INI_TABLE * ini, const char *section, bool ignore_ca
 	  continue;
 	}
 
-      if (intl_mbs_casecmp (key, PRM_NAME_HA_NODE_LIST) == 0)
+      if (intl_mbs_casecmp (key, prm_get_name (PRM_ID_HA_NODE_LIST)) == 0)
 	{
 	  snprintf (node_list, node_size, "%s", ini->val[i]);
 	}
-      else if (intl_mbs_casecmp (key, PRM_NAME_HA_REPLICA_LIST) == 0)
+      else if (intl_mbs_casecmp (key, prm_get_name (PRM_ID_HA_REPLICA_LIST)) == 0)
 	{
 	  snprintf (replica_list, replica_size, "%s", ini->val[i]);
 	}
@@ -7970,7 +2372,7 @@ prm_check_parameters (void)
       if (node_list == NULL || node_list[0] == 0 || db_list == NULL || db_list[0] == 0)
 	{
 	  fprintf (stderr, msgcat_message (MSGCAT_CATALOG_CUBRID, MSGCAT_SET_PARAMETERS, PRM_ERR_NO_VALUE),
-		   PRM_NAME_HA_NODE_LIST);
+		   prm_get_name (PRM_ID_HA_NODE_LIST));
 	  return ER_FAILED;
 	}
     }
@@ -7983,31 +2385,52 @@ prm_check_parameters (void)
  * prm_check_environment -
  *   return: none
  */
+/* *INDENT-OFF* */
 static void
 prm_check_environment (void)
 {
-  int i;
-  char buf[PRM_DEFAULT_BUFFER_SIZE];
+  const auto is_new_name = [] (int id)
+  {
+    return std::any_of (std::begin (prm_Same_value_pairs), std::end (prm_Same_value_pairs),
+			[id] (const auto &pair) { return pair.new_id == id; });
+  };
 
-  for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
+  for (int i = 0; i < MAX_SYSTEM_PARAMS; i++)
     {
-      SYSPRM_PARAM *prm;
-      const char *str;
-
-      prm = GET_PRM (i);
-      strncpy (buf, prm->name, sizeof (buf) - 1);
-      buf[sizeof (buf) - 1] = '\0';
-      ustr_upper (buf);
-
-      str = envvar_get (buf);
-      if (str && str[0])
+      if (i != PRM_ID_COMPAT_MODE && !is_new_name (i))
 	{
-	  int error;
-	  error = prm_set (prm, str, true);
-	  if (error != 0)
-	    {
-	      prm_report_bad_entry (prm->name, -1, error, buf);
-	    }
+	  prm_set_from_environment (GET_PRM (i));
+	}
+    }
+
+  /* after the others, so that when both are set compat_mode wins over the parameters it sets, and the new name of a
+   * setting over its old name */
+  prm_set_from_environment (GET_PRM (PRM_ID_COMPAT_MODE));
+  for (const auto &pair : prm_Same_value_pairs)
+    {
+      prm_set_from_environment (GET_PRM (pair.new_id));
+    }
+}
+/* *INDENT-ON* */
+
+static void
+prm_set_from_environment (SYSPRM_PARAM * prm)
+{
+  char buf[PRM_DEFAULT_BUFFER_SIZE];
+  const char *str;
+
+  strncpy (buf, prm->name, sizeof (buf) - 1);
+  buf[sizeof (buf) - 1] = '\0';
+  ustr_upper (buf);
+
+  str = envvar_get (buf);
+  if (str && str[0])
+    {
+      int error;
+      error = prm_set (prm, str, true);
+      if (error != 0)
+	{
+	  prm_report_bad_entry (prm->name, -1, error, buf);
 	}
     }
 }
@@ -8249,20 +2672,20 @@ sysprm_make_default_values (const char *data, char *default_val_buf, const int b
 
       if (PRM_ID_INTL_COLLATION == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME_INTL_COLLATION,
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_INTL_COLLATION),
 			lang_get_collation_name (LANG_GET_BINARY_COLLATION (LANG_SYS_CODESET)));
 	}
       else if (PRM_ID_INTL_DATE_LANG == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME_INTL_DATE_LANG, lang_get_Lang_name ());
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_INTL_DATE_LANG), lang_get_Lang_name ());
 	}
       else if (PRM_ID_INTL_NUMBER_LANG == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME_INTL_NUMBER_LANG, lang_get_Lang_name ());
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_INTL_NUMBER_LANG), lang_get_Lang_name ());
 	}
       else if (PRM_ID_TIMEZONE == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME_TIMEZONE, tz_get_system_timezone ());
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_TIMEZONE), tz_get_system_timezone ());
 	}
       else
 	{
@@ -8459,11 +2882,7 @@ prm_print (const SYSPRM_PARAM * prm, char *buf, size_t len, PRM_PRINT_MODE print
       assert (prm->get_dup != NULL);
     }
 
-  if (print_mode == PRM_PRINT_ID)
-    {
-      snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%d=", prm->id);
-    }
-  else if (print_mode == PRM_PRINT_NAME)
+  if (print_mode == PRM_PRINT_NAME)
     {
       snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%s=", prm->name);
     }
@@ -8689,11 +3108,7 @@ sysprm_print_sysprm_value (PARAM_ID prm_id, SYSPRM_VALUE value, char *buf, size_
       assert (prm->get_dup != NULL);
     }
 
-  if (print_mode == PRM_PRINT_ID)
-    {
-      snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%d=", prm_id);
-    }
-  else if (print_mode == PRM_PRINT_NAME)
+  if (print_mode == PRM_PRINT_NAME)
     {
       snprintf (left_side, PRM_DEFAULT_BUFFER_SIZE, "%s=", prm->name);
     }
@@ -10412,21 +4827,13 @@ sysprm_set_value (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool du
   ret = sysprm_set_value_internal (prm, value, set_flag, duplicate);
   if (ret == PRM_ERR_NO_ERROR)
     {
-      const PARAM_ID *ptr = (PARAM_ID *) sysprm_find_shared_system_parameter (prm);
-      if (ptr)
+      SYSPRM_PARAM *shared_prm = sysprm_find_same_value_partner (prm);
+      if (shared_prm != NULL)
 	{
-	  SYSPRM_VALUE tmp_value = value;
-	  int max = *(int *) ptr;
-	  for (int k = 1; k <= max; k++)
+	  ret = sysprm_set_value_internal (shared_prm, value, set_flag, true);
+	  if (ret != PRM_ERR_NO_ERROR)
 	    {
-	      if (prm->id != ptr[k])
-		{
-		  ret = sysprm_set_value_internal (GET_PRM (ptr[k]), tmp_value, set_flag, true);
-		  if (ret != PRM_ERR_NO_ERROR)
-		    {
-		      return ret;
-		    }
-		}
+	      return ret;
 	    }
 	}
     }
@@ -10435,35 +4842,28 @@ sysprm_set_value (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool du
 }
 
 
-static const int *
-sysprm_find_shared_system_parameter (SYSPRM_PARAM * prm)
+/*
+ * sysprm_find_same_value_partner () - the other parameter of the prm_Same_value_pairs entry of prm, or NULL
+ */
+/* *INDENT-OFF* */
+static SYSPRM_PARAM *
+sysprm_find_same_value_partner (const SYSPRM_PARAM * prm)
 {
-  const PARAM_ID *ptr = NULL;
-  int i, k, max = 0;
-
-  for (i = 0; PARAM_VALUE_SHARE[i] != NULL; i++)
+  for (const auto &pair : prm_Same_value_pairs)
     {
-      max = PARAM_VALUE_SHARE[i][0];
-      ptr = (PARAM_ID *) PARAM_VALUE_SHARE[i];
-
-      if (prm->id < ptr[1])
+      if (pair.old_id == prm->id)
 	{
-	  break;
+	  return GET_PRM (pair.new_id);
 	}
-      else if (prm->id <= ptr[max])
+      if (pair.new_id == prm->id)
 	{
-	  for (k = 1; k <= max; k++)
-	    {
-	      if (prm->id == ptr[k])
-		{
-		  return PARAM_VALUE_SHARE[i];
-		}
-	    }
+	  return GET_PRM (pair.old_id);
 	}
     }
 
   return NULL;
 }
+/* *INDENT-ON* */
 
 /*
  * sysprm_set_system_parameter_value () - change a parameter value in prm_Def
@@ -10524,7 +4924,7 @@ prm_compound_has_changed (SYSPRM_PARAM * prm, bool set_flag)
 
   if (prm->id == PRM_ID_COMPAT_MODE)
     {
-      prm_set_compound (prm, compat_mode_values, DIM (compat_mode_values), set_flag);
+      prm_set_compat_mode_values (prm, set_flag);
     }
   else
     {
@@ -10650,20 +5050,10 @@ prm_set_default (SYSPRM_PARAM * prm)
       return ER_FAILED;
     }
 
-  const PARAM_ID *ptr = (PARAM_ID *) sysprm_find_shared_system_parameter (prm);
-  if (ptr)
+  SYSPRM_PARAM *shared_prm = sysprm_find_same_value_partner (prm);
+  if (shared_prm != NULL && !prm_set_default_internal (shared_prm))
     {
-      int max = *(int *) ptr;
-      for (int k = 1; k <= max; k++)
-	{
-	  if (prm->id != ptr[k])
-	    {
-	      if (!prm_set_default_internal (GET_PRM (ptr[k])))
-		{
-		  return ER_FAILED;
-		}
-	    }
-	}
+      return ER_FAILED;
     }
 
   return NO_ERROR;
@@ -10677,9 +5067,9 @@ prm_set_default (SYSPRM_PARAM * prm)
 static SYSPRM_PARAM *
 prm_find (const char *pname, const char *section)
 {
-  int i;
-  char *key;
+  const char *key;
   char buf[4096];
+  PARAM_ID id;
 
   if (pname == NULL)
     {
@@ -10693,19 +5083,11 @@ prm_find (const char *pname, const char *section)
     }
   else
     {
-      key = (char *) pname;
+      key = pname;
     }
 
-  for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
-    {
-      if (intl_mbs_casecmp (GET_PRM (i)->name, key) == 0)	// TODO: strcasecmp
-	{
-	  assert ((PARAM_ID) i == GET_PRM (i)->id);
-	  return GET_PRM (i);
-	}
-    }
-
-  return NULL;
+  id = sysprm_find_id (key);
+  return (id == PRM_ID_COUNT) ? NULL : GET_PRM (id);
 }
 
 /*
@@ -11370,47 +5752,31 @@ prm_get_commit_on_shutdown (void)
 }
 
 /*
- * prm_set_compound - Sets the values of various system parameters based on
- *                    the value of a "compound" parameter.
- *   return: none
- *   param(in): the compound parameter whose value has changed
- *   compound_param_values(in): an array of arrays that indicate the name of
- *                              the parameter to change and its new value.
- *                              NULL indicates resetting the parameter to its
- *                              default. The name of the parameter is the last
- *                              element of the array, 1 past the upper limit
- *                              of the compound parameter.
- *   values_count(in): the number of elements in the compound_param_values
- *                     array
+ * prm_set_compat_mode_values - set the parameters prm_Compat_mode_values lists to the values of the mode compat_mode
+ *				has now
  */
+/* *INDENT-OFF* */
 static void
-prm_set_compound (SYSPRM_PARAM * param, const char **compound_param_values[], const int values_count, bool set_flag)
+prm_set_compat_mode_values (const SYSPRM_PARAM * compat_mode_prm, bool set_flag)
 {
-  int i = 0;
-  const int param_value = PRM_GET_INT (param->value);
-  const int param_upper_limit = PRM_GET_INT (param->upper_limit);
+  const int mode = PRM_GET_INT (compat_mode_prm->value);
 
-  assert (PRM_IS_INTEGER (param) || PRM_IS_KEYWORD (param));
-  assert (0 == PRM_GET_INT (param->lower_limit));
-  assert (param_value <= param_upper_limit);
+  assert (compat_mode_prm->id == PRM_ID_COMPAT_MODE);
+  assert (0 <= mode && mode <= COMPAT_ORACLE);
 
-  for (i = 0; i < values_count; ++i)
+  for (const auto &compat : prm_Compat_mode_values)
     {
-      const char *compound_param_name = compound_param_values[i][param_upper_limit + 1];
-      const char *compound_param_value = compound_param_values[i][param_value];
-
-      assert (compound_param_name != NULL);
-
-      if (compound_param_value == NULL)
+      if (compat.value[mode] == NULL)
 	{
-	  prm_set_default (prm_find (compound_param_name, NULL));
+	  prm_set_default (GET_PRM (compat.id));
 	}
       else
 	{
-	  prm_set (prm_find (compound_param_name, NULL), compound_param_value, set_flag);
+	  prm_set (GET_PRM (compat.id), compat.value[mode], set_flag);
 	}
     }
 }
+/* *INDENT-ON* */
 
 /*
  * prm_get_next_param_value - get next param=value token from a string
@@ -11628,6 +5994,66 @@ sysprm_set_sub_client_session_value (PARAM_ID prm_id, SYSPRM_VALUE value)
 }
 #endif
 
+/* *INDENT-OFF* */
+/* the member of SYSPRM_VALUE that holds a value of type T */
+template <typename T> struct sysprm_member;
+template <> struct sysprm_member<int> { static int &of (SYSPRM_VALUE &v) { return v.i; } };
+template <> struct sysprm_member<bool> { static bool &of (SYSPRM_VALUE &v) { return v.b; } };
+template <> struct sysprm_member<float> { static float &of (SYSPRM_VALUE &v) { return v.f; } };
+template <> struct sysprm_member<UINT64> { static UINT64 &of (SYSPRM_VALUE &v) { return v.bi; } };
+template <> struct sysprm_member<char *> { static char *&of (SYSPRM_VALUE &v) { return v.str; } };
+template <> struct sysprm_member<int *> { static int *&of (SYSPRM_VALUE &v) { return v.integer_list; } };
+
+/*
+ * prm_set_typed_value () - set the value of a parameter, of the sub-client session when one is set on this thread
+ *
+ * NOTE: a value that points to memory (a string, an integer list) becomes owned by the parameter; the value it
+ *	 replaces is released by sysprm_release_replaced_value ().
+ */
+template <typename T>
+static void
+prm_set_typed_value (PARAM_ID prm_id, T value)
+{
+  SYSPRM_PARAM *prm = GET_PRM (prm_id);
+
+#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
+  SYSPRM_VALUE sub_client_value;
+  sysprm_member<T>::of (sub_client_value) = value;
+  if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
+    {
+      return;
+    }
+#endif
+
+  if constexpr (std::is_pointer_v<T>)
+    {
+#if defined (SERVER_MODE)
+      /* from reading the old value to keeping it: two changes at the same time must not take the same old value */
+      std::lock_guard<std::mutex> lock (sysprm_Replaced_values_mutex);
+#endif
+      T old_value = NULL;
+
+      if (PRM_IS_ALLOCATED (prm))
+	{
+	  old_value = sysprm_member<T>::of (prm->value.v);
+	  PRM_CLEAR_BIT (PRM_ALLOCATED, prm->dynamic_flag);
+	}
+      sysprm_member<T>::of (prm->value.v) = value;
+      if (value != NULL)
+	{
+	  PRM_SET_BIT (PRM_ALLOCATED, prm->dynamic_flag);
+	}
+      sysprm_release_replaced_value (old_value);
+      sysprm_update_flag_different (prm);
+    }
+  else
+    {
+      sysprm_member<T>::of (prm->value.v) = value;
+      sysprm_update_flag_different (prm);
+    }
+}
+/* *INDENT-ON* */
+
 /*
  * prm_set_integer_value () - set a new value to a parameter of type integer
  *
@@ -11642,22 +6068,7 @@ prm_set_integer_value (PARAM_ID prm_id, int value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_INTEGER (GET_PRM (prm_id)) || PRM_IS_KEYWORD (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.i = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_INT (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -11672,22 +6083,7 @@ prm_set_bool_value (PARAM_ID prm_id, bool value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_BOOLEAN (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.b = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_BOOL (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -11702,22 +6098,7 @@ prm_set_float_value (PARAM_ID prm_id, float value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_FLOAT (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.f = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_FLOAT (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -11732,38 +6113,7 @@ prm_set_string_value (PARAM_ID prm_id, char *value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_STRING (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.str = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-#if defined (SERVER_MODE)
-  /* from reading the old value to keeping it: two changes at the same time must not take the same old value */
-  std::lock_guard < std::mutex > lock (sysprm_Replaced_values_mutex);
-#endif /* SERVER_MODE */
-  char *old_value = NULL;
-
-  if (PRM_IS_ALLOCATED (GET_PRM (prm_id)))
-    {
-      old_value = PRM_GET_STRING (GET_PRM (prm_id)->value);
-      PRM_CLEAR_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  PRM_GET_STRING (GET_PRM (prm_id)->value) = value;
-  if (PRM_GET_STRING (GET_PRM (prm_id)->value) != NULL)
-    {
-      PRM_SET_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  sysprm_release_replaced_value (old_value);	/* in the server, the caller holds sysprm_Replaced_values_mutex */
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -11779,38 +6129,7 @@ prm_set_integer_list_value (PARAM_ID prm_id, int *value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_INTEGER_LIST (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.integer_list = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-#if defined (SERVER_MODE)
-  /* from reading the old value to keeping it: two changes at the same time must not take the same old value */
-  std::lock_guard < std::mutex > lock (sysprm_Replaced_values_mutex);
-#endif /* SERVER_MODE */
-  int *old_value = NULL;
-
-  if (PRM_IS_ALLOCATED (GET_PRM (prm_id)))
-    {
-      old_value = PRM_GET_INTEGER_LIST (GET_PRM (prm_id)->value);
-      PRM_CLEAR_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  PRM_GET_INTEGER_LIST (GET_PRM (prm_id)->value) = value;
-  if (PRM_GET_INTEGER_LIST (GET_PRM (prm_id)->value) != NULL)
-    {
-      PRM_SET_BIT (PRM_ALLOCATED, (GET_PRM (prm_id)->dynamic_flag));
-    }
-  sysprm_release_replaced_value (old_value);	/* in the server, the caller holds sysprm_Replaced_values_mutex */
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -11881,22 +6200,7 @@ prm_set_bigint_value (PARAM_ID prm_id, UINT64 value)
 {
   assert (prm_id <= PRM_LAST_ID);
   assert (PRM_IS_BIGINT (GET_PRM (prm_id)));
-
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-  {
-    SYSPRM_VALUE sub_client_value;
-
-    sub_client_value.bi = value;
-    if (sysprm_set_sub_client_session_value (prm_id, sub_client_value))
-      {
-	return;
-      }
-  }
-#endif
-
-  PRM_GET_BIGINT (GET_PRM (prm_id)->value) = value;
-
-  sysprm_update_flag_different (GET_PRM (prm_id));
+  prm_set_typed_value (prm_id, value);
 }
 
 /*
@@ -12119,6 +6423,91 @@ sysprm_alloc_session_parameters (void)
 }
 
 /*
+ * sysprm_copy_session_param () - copy a session parameter, with its own copy of a string or an integer list
+ *
+ * return    : NO_ERROR, or ER_OUT_OF_VIRTUAL_MEMORY with dst holding no memory
+ * dst (out) : session parameter that holds no memory
+ * src (in)  : session parameter to copy
+ */
+static int
+sysprm_copy_session_param (SESSION_PARAM * dst, const SESSION_PARAM * src)
+{
+  dst->prm_id = src->prm_id;
+  dst->flag = src->flag;
+  dst->datatype = src->datatype;
+  dst->value = src->value;
+  PRM_CLEAR_BIT (PRM_ALLOCATED, dst->flag);
+
+  if (dst->datatype == PRM_STRING && src->value.str != NULL)
+    {
+      dst->value.str = strdup (src->value.str);
+      if (dst->value.str == NULL)
+	{
+	  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, strlen (src->value.str) + 1);
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
+	}
+    }
+  else if (dst->datatype == PRM_INTEGER_LIST && src->value.integer_list != NULL)
+    {
+      size_t size = (src->value.integer_list[0] + 1) * sizeof (int);
+
+      dst->value.integer_list = (int *) malloc (size);
+      if (dst->value.integer_list == NULL)
+	{
+	  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, size);
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
+	}
+      memcpy (dst->value.integer_list, src->value.integer_list, size);
+    }
+  sysprm_update_session_prm_flag_allocated (dst);
+
+  return NO_ERROR;
+}
+
+/*
+ * sysprm_fill_session_parameters () - set each session parameter of the array to its value in fill_from, or in prm_Def
+ *				       when fill_from is NULL
+ *
+ * return : NO_ERROR or ER_OUT_OF_VIRTUAL_MEMORY
+ * session_params (in/out) : array of NUM_SESSION_PRM session parameters; the ones it sets hold no memory
+ * fill_from (in)	   : array of NUM_SESSION_PRM session parameters, or NULL
+ * filled (in)		   : by session index, the parameters already set and left alone; NULL sets them all
+ */
+static int
+sysprm_fill_session_parameters (SESSION_PARAM * session_params, const SESSION_PARAM * fill_from, const bool * filled)
+{
+  if (fill_from != NULL)
+    {
+      for (int i = 0; i < NUM_SESSION_PRM; i++)
+	{
+	  if ((filled == NULL || !filled[i])
+	      && sysprm_copy_session_param (&session_params[i], &fill_from[i]) != NO_ERROR)
+	    {
+	      return ER_OUT_OF_VIRTUAL_MEMORY;
+	    }
+	}
+      return NO_ERROR;
+    }
+
+  for (int i = 0; i < MAX_SYSTEM_PARAMS; i++)
+    {
+      if (prm_Def_session_idx[i] < 0 || (filled != NULL && filled[prm_Def_session_idx[i]]))
+	{
+	  continue;
+	}
+
+      SESSION_PARAM *sprm = &session_params[prm_Def_session_idx[i]];
+
+      sprm->prm_id = (PARAM_ID) i;
+      sprm->flag = GET_PRM (i)->dynamic_flag;
+      sprm->datatype = GET_PRM (i)->datatype;
+      sysprm_set_sysprm_value_from_parameter (&sprm->value, GET_PRM (i));
+      sysprm_update_session_prm_flag_allocated (sprm);
+    }
+  return NO_ERROR;
+}
+
+/*
  * sysprm_free_session_parameters () - free session parameter array
  *
  * return		       : void
@@ -12174,51 +6563,11 @@ sysprm_set_sub_client_session_parameters (const SESSION_PARAM * session_params)
 
   for (i = 0; i < NUM_SESSION_PRM; i++)
     {
-      params[i].prm_id = session_params[i].prm_id;
-      params[i].flag = session_params[i].flag;
-      params[i].datatype = session_params[i].datatype;
-      PRM_CLEAR_BIT (PRM_ALLOCATED, params[i].flag);
-
-      /* duplicate the values that need memory allocation */
-      if (params[i].datatype == PRM_STRING)
+      if (sysprm_copy_session_param (&params[i], &session_params[i]) != NO_ERROR)
 	{
-	  if (session_params[i].value.str != NULL)
-	    {
-	      char *str = strdup (session_params[i].value.str);
-
-	      if (str == NULL)
-		{
-		  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1,
-			  strlen (session_params[i].value.str) + 1);
-		  sysprm_free_session_parameters (&params);
-		  return ER_OUT_OF_VIRTUAL_MEMORY;
-		}
-	      params[i].value.str = str;
-	    }
+	  sysprm_free_session_parameters (&params);
+	  return ER_OUT_OF_VIRTUAL_MEMORY;
 	}
-      else if (params[i].datatype == PRM_INTEGER_LIST)
-	{
-	  if (session_params[i].value.integer_list != NULL)
-	    {
-	      size_t size = (session_params[i].value.integer_list[0] + 1) * sizeof (int);
-	      int *list = (int *) malloc (size);
-
-	      if (list == NULL)
-		{
-		  er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_OUT_OF_VIRTUAL_MEMORY, 1, size);
-		  sysprm_free_session_parameters (&params);
-		  return ER_OUT_OF_VIRTUAL_MEMORY;
-		}
-	      memcpy (list, session_params[i].value.integer_list, size);
-	      params[i].value.integer_list = list;
-	    }
-	}
-      else
-	{
-	  /* no memory allocation */
-	  params[i].value = session_params[i].value;
-	}
-      sysprm_update_session_prm_flag_allocated (&params[i]);
     }
 
   sysprm_free_sub_client_session_parameters ();
@@ -12425,6 +6774,7 @@ sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE dat
 	else if (temp < 0 || temp > PRM_MAX_INT_LIST_COUNT)
 	  {
 	    /* the count comes from the peer; the parser of a client refuses a longer list */
+	    er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_NET_DATASIZE_MISMATCH, 2, PRM_MAX_INT_LIST_COUNT, temp);
 	    return NULL;
 	  }
 	else
@@ -12457,10 +6807,106 @@ sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE dat
       break;
 
     default:
-      break;
+      /* a value of a type this side does not know cannot be skipped */
+      er_set (ER_ERROR_SEVERITY, ARG_FILE_LINE, ER_NET_DATASIZE_MISMATCH, 2, (int) PRM_NO_TYPE - 1, (int) datatype);
+      return NULL;
     }
 
   return ptr;
+}
+
+/*
+ * sysprm_pack_named_value () - packs a value with the name and the datatype of its parameter, as both the session
+ *				parameters and the assignments carry it
+ *
+ * return      : pointer after the packed value.
+ * ptr (in)    : pointer to position where the value should be packed.
+ * prm_id (in) : parameter of the value.
+ * value (in)  : value.
+ */
+static char *
+sysprm_pack_named_value (char *ptr, PARAM_ID prm_id, SYSPRM_VALUE value)
+{
+  ptr = or_pack_string (ptr, prm_get_name (prm_id));
+  ptr = or_pack_int (ptr, GET_PRM (prm_id)->datatype);
+  return sysprm_pack_sysprm_value (ptr, value, GET_PRM (prm_id)->datatype);
+}
+
+/*
+ * sysprm_packed_named_value_length () - size of a value packed by sysprm_pack_named_value ().
+ *
+ * return      : size of the packed value.
+ * prm_id (in) : parameter of the value.
+ * value (in)  : value.
+ * offset (in) : offset to pointer where the value will be packed (required for PRM_BIGINT data type)
+ */
+static int
+sysprm_packed_named_value_length (PARAM_ID prm_id, SYSPRM_VALUE value, int offset)
+{
+  int size = 0;
+
+  size += or_packed_string_length (prm_get_name (prm_id), NULL);	/* name */
+  size += OR_INT_SIZE;		/* datatype */
+  size += sysprm_packed_sysprm_value_length (value, GET_PRM (prm_id)->datatype, offset + size);
+
+  return size;
+}
+
+/*
+ * sysprm_next_session_param () - the first session parameter after prm_id, or PRM_ID_COUNT
+ */
+static PARAM_ID
+sysprm_next_session_param (int prm_id)
+{
+  for (int i = prm_id + 1; i < MAX_SYSTEM_PARAMS; i++)
+    {
+      if (prm_Def_session_idx[i] >= 0)
+	{
+	  return (PARAM_ID) i;
+	}
+    }
+  return PRM_ID_COUNT;
+}
+
+/*
+ * sysprm_unpack_named_value () - unpacks a value packed by sysprm_pack_named_value ().
+ *
+ * return	: parameter of the value, or PRM_ID_COUNT when the value is skipped or cannot be unpacked.
+ * ptr (in/out) : position of the packed value; the position after it, or NULL when it cannot be unpacked.
+ * value (out)	: value, which holds no memory when PRM_ID_COUNT is returned.
+ * expected (in): the parameter the value most likely belongs to, tried before the search; PRM_ID_COUNT for none
+ */
+static PARAM_ID
+sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value, PARAM_ID expected)
+{
+  char *name = NULL;
+  int datatype;
+  PARAM_ID prm_id;
+
+  *ptr = or_unpack_string_nocopy (*ptr, &name);
+  *ptr = or_unpack_int (*ptr, &datatype);
+  *ptr = sysprm_unpack_sysprm_value (*ptr, value, (SYSPRM_DATATYPE) datatype);
+  if (*ptr == NULL)
+    {
+      return PRM_ID_COUNT;
+    }
+
+  if (expected != PRM_ID_COUNT && name != NULL && sysprm_compare_names (prm_get_name (expected), name) == 0)
+    {
+      prm_id = expected;
+    }
+  else
+    {
+      prm_id = sysprm_find_id (name);
+    }
+  if (prm_id == PRM_ID_COUNT || GET_PRM (prm_id)->datatype != datatype)
+    {
+      /* a name or datatype this side does not have */
+      sysprm_clear_sysprm_value (value, (SYSPRM_DATATYPE) datatype);
+      return PRM_ID_COUNT;
+    }
+
+  return prm_id;
 }
 
 /*
@@ -12483,14 +6929,13 @@ sysprm_pack_session_parameters (char *ptr, SESSION_PARAM * session_parameters)
 
   ASSERT_ALIGN (ptr, INT_ALIGNMENT);
 
+  ptr = or_pack_int (ptr, NUM_SESSION_PRM);
   for (i = 0; i < NUM_SESSION_PRM; i++)
     {
       prm = &session_parameters[i];
 
-      ptr = or_pack_int (ptr, prm->prm_id);
       ptr = or_pack_int (ptr, prm->flag);
-      ptr = or_pack_int (ptr, prm->datatype);
-      ptr = sysprm_pack_sysprm_value (ptr, prm->value, (SYSPRM_DATATYPE) prm->datatype);
+      ptr = sysprm_pack_named_value (ptr, prm->prm_id, prm->value);
     }
 
   return ptr;
@@ -12511,14 +6956,12 @@ sysprm_packed_session_parameters_length (SESSION_PARAM * session_parameters, int
   SESSION_PARAM *prm = NULL;
   int size = 0, i = 0;
 
+  size += OR_INT_SIZE;		/* count */
   for (i = 0; i < NUM_SESSION_PRM; i++)
     {
       prm = &session_parameters[i];
-      size += OR_INT_SIZE;	/* prm_id */
       size += OR_INT_SIZE;	/* flag */
-      size += OR_INT_SIZE;	/* datatype */
-      size +=			/* value */
-	sysprm_packed_sysprm_value_length (session_parameters[i].value, (SYSPRM_DATATYPE) prm->datatype, size + offset);
+      size += sysprm_packed_named_value_length (prm->prm_id, prm->value, size + offset);
     }
 
   return size;
@@ -12530,14 +6973,20 @@ sysprm_packed_session_parameters_length (SESSION_PARAM * session_parameters, int
  *
  * return			: new pointer position after unpacking
  * ptr (in)			: pointer to position where unpacking starts
+ * fill_from (in)		: the values of the session parameters the peer does not send, or NULL to take them
+ *				  from prm_Def
  * session_parameters_ptr (out) : pointer to the unpacked list of session
  *				  parameters
  */
 char *
-sysprm_unpack_session_parameters (char *ptr, SESSION_PARAM ** session_parameters_ptr)
+sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from, SESSION_PARAM ** session_parameters_ptr)
 {
   SESSION_PARAM *prm, *session_params = NULL;
-  int prm_index, tmp;
+  int prm_index, count;
+  /* the peer sends its session parameters in id order, which is name order: each one is most likely the next of
+   * this side's after the last one found, which spares the search */
+  PARAM_ID expected = sysprm_next_session_param (-1);
+  bool received[DIM (prm_Def)] = { false };
 
   assert (session_parameters_ptr != NULL);
   *session_parameters_ptr = NULL;
@@ -12556,27 +7005,48 @@ sysprm_unpack_session_parameters (char *ptr, SESSION_PARAM ** session_parameters
       goto error;
     }
 
-  for (prm_index = 0; prm_index < NUM_SESSION_PRM; prm_index++)
+  ptr = or_unpack_int (ptr, &count);
+  for (prm_index = 0; prm_index < count; prm_index++)
     {
       int flag;
-
-      prm = &session_params[prm_index];
-
-      ptr = or_unpack_int (ptr, &tmp);
-      prm->prm_id = (PARAM_ID) tmp;
+      SYSPRM_VALUE value;
+      PARAM_ID prm_id;
 
       ptr = or_unpack_int (ptr, &flag);
-      prm->flag = (unsigned int) flag;
-
-      ptr = or_unpack_int (ptr, &prm->datatype);
-
-      ptr = sysprm_unpack_sysprm_value (ptr, &prm->value, (SYSPRM_DATATYPE) prm->datatype);
+      prm_id = sysprm_unpack_named_value (&ptr, &value, expected);
       if (ptr == NULL)
 	{
-	  /* error unpacking value */
 	  goto error;
 	}
+      if (prm_id == PRM_ID_COUNT)
+	{
+	  continue;
+	}
+      if (prm_Def_session_idx[prm_id] < 0)
+	{
+	  /* not a session parameter here */
+	  sysprm_clear_sysprm_value (&value, GET_PRM (prm_id)->datatype);
+	  continue;
+	}
+
+      prm = &session_params[prm_Def_session_idx[prm_id]];
+      if (received[prm_Def_session_idx[prm_id]])
+	{
+	  sysprm_clear_sysprm_value (&prm->value, (SYSPRM_DATATYPE) prm->datatype);
+	}
+      received[prm_Def_session_idx[prm_id]] = true;
+      prm->prm_id = prm_id;
+      prm->datatype = GET_PRM (prm_id)->datatype;
+      prm->flag = (unsigned int) flag;
+      prm->value = value;
       sysprm_update_session_prm_flag_allocated (prm);
+      expected = sysprm_next_session_param (prm_id);
+    }
+
+  /* a session parameter the peer does not send takes the value of fill_from, or of prm_Def */
+  if (sysprm_fill_session_parameters (session_params, fill_from, received) != NO_ERROR)
+    {
+      goto error;
     }
 
   *session_parameters_ptr = session_params;
@@ -12608,8 +7078,7 @@ sysprm_pack_assign_values (char *ptr, const SYSPRM_ASSIGN_VALUE * assign_values)
 
   for (count = 0; assign_values != NULL; assign_values = assign_values->next, count++)
     {
-      ptr = or_pack_int (ptr, assign_values->prm_id);
-      ptr = sysprm_pack_sysprm_value (ptr, assign_values->value, GET_PRM (assign_values->prm_id)->datatype);
+      ptr = sysprm_pack_named_value (ptr, assign_values->prm_id, assign_values->value);
     }
 
   OR_PUT_INT (old_ptr, count);
@@ -12633,10 +7102,7 @@ sysprm_packed_assign_values_length (const SYSPRM_ASSIGN_VALUE * assign_values, i
 
   for (; assign_values != NULL; assign_values = assign_values->next)
     {
-      size += OR_INT_SIZE;	/* prm_id */
-      size +=
-	sysprm_packed_sysprm_value_length (assign_values->value, GET_PRM (assign_values->prm_id)->datatype,
-					   size + offset);
+      size += sysprm_packed_named_value_length (assign_values->prm_id, assign_values->value, size + offset);
     }
 
   return size;
@@ -12650,16 +7116,21 @@ sysprm_packed_assign_values_length (const SYSPRM_ASSIGN_VALUE * assign_values, i
  *			     sysprm_assing_values are packed.
  * assign_values_ptr (out) : pointer to the unpacked list of
  *			     sysprm_assing_values.
+ * skipped_count (out)	   : number of values skipped for a name or datatype this side does not have; may be NULL
  */
 char *
-sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr)
+sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr, int *skipped_count)
 {
   SYSPRM_ASSIGN_VALUE *assign_values = NULL, *last_assign_val = NULL;
   SYSPRM_ASSIGN_VALUE *assign_val = NULL;
-  int i = 0, count = 0, tmp;
+  int i = 0, count = 0, skipped = 0;
 
   assert (assign_values_ptr != NULL);
   *assign_values_ptr = NULL;
+  if (skipped_count != NULL)
+    {
+      *skipped_count = 0;
+    }
 
   if (ptr == NULL)
     {
@@ -12683,21 +7154,19 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
 	  goto error;
 	}
 
-      ptr = or_unpack_int (ptr, &tmp);
-      if (tmp < PRM_FIRST_ID || tmp > PRM_LAST_ID)
-	{
-	  /* the id comes from the peer; do not index the parameter table with it */
-	  free_and_init (assign_val);
-	  goto error;
-	}
-      assign_val->prm_id = (PARAM_ID) tmp;
-
-      ptr = sysprm_unpack_sysprm_value (ptr, &assign_val->value, GET_PRM (assign_val->prm_id)->datatype);
+      assign_val->prm_id = sysprm_unpack_named_value (&ptr, &assign_val->value, PRM_ID_COUNT);
       if (ptr == NULL)
 	{
 	  free_and_init (assign_val);
 	  goto error;
 	}
+      if (assign_val->prm_id == PRM_ID_COUNT)
+	{
+	  free_and_init (assign_val);
+	  skipped++;
+	  continue;
+	}
+
       assign_val->next = NULL;
       if (assign_values != NULL)
 	{
@@ -12711,6 +7180,10 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
     }
 
   *assign_values_ptr = assign_values;
+  if (skipped_count != NULL)
+    {
+      *skipped_count = skipped;
+    }
   return ptr;
 
 error:
@@ -13232,13 +7705,13 @@ sysprm_is_in_qry_string (PARAM_ID prm_id, const char *qry_string)
     {
       return false;
     }
-  /* the parameters follow the last '?' of the text, each as "<id>=<value>;" */
+  /* the parameters follow the last '?' of the text, each as "<name>=<value>;" */
   params = strrchr (qry_string, '?');
   if (params == NULL)
     {
       return false;
     }
-  n = prm_print (GET_PRM (prm_id), buf, LINE_MAX - 2, PRM_PRINT_ID, PRM_PRINT_CURR_VAL);
+  n = prm_print (GET_PRM (prm_id), buf, LINE_MAX - 2, PRM_PRINT_NAME, PRM_PRINT_CURR_VAL);
   if (n <= 0)
     {
       return false;
@@ -13266,6 +7739,7 @@ char *
 sysprm_print_parameters_for_qry_string (void)
 {
   int i, n, len = LINE_MAX;
+  /* the PRM_FOR_QRY_STRING parameters, 22 in test mode, take 516 bytes as "name=;" and leave 69 for each value */
   char buf[LINE_MAX];
   char *ptr = NULL, *q = NULL;
   int size;
@@ -13284,7 +7758,7 @@ sysprm_print_parameters_for_qry_string (void)
 	  sub_client_prm.value.v = PRM_SUB_CLIENT_SESSION_PARAM (i)->value;
 	  if (PRM_IS_FOR_QRY_STRING (&sub_client_prm) && sysprm_compare_values (&sub_client_prm) != 0)
 	    {
-	      n = prm_print (&sub_client_prm, ptr, len, PRM_PRINT_ID, PRM_PRINT_CURR_VAL);
+	      n = prm_print (&sub_client_prm, ptr, len, PRM_PRINT_NAME, PRM_PRINT_CURR_VAL);
 	      ptr += n;
 	      len -= n;
 
@@ -13298,7 +7772,7 @@ sysprm_print_parameters_for_qry_string (void)
 
       if (PRM_PRINT_QRY_STRING (i))
 	{
-	  n = prm_print (GET_PRM (i), ptr, len, PRM_PRINT_ID, PRM_PRINT_CURR_VAL);
+	  n = prm_print (GET_PRM (i), ptr, len, PRM_PRINT_NAME, PRM_PRINT_CURR_VAL);
 	  ptr += n;
 	  len -= n;
 

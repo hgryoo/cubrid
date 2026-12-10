@@ -71,6 +71,7 @@ public class DBMS_OUTPUT {
                         new ArrayList<SysParam>(
                                 Arrays.asList(
                                         new SysParam(
+                                                SysParam.DBMS_OUTPUT_ID,
                                                 SysParam.DBMS_OUTPUT,
                                                 SysParam.PRM_TYPE_BOOLEAN,
                                                 true))));
@@ -87,6 +88,7 @@ public class DBMS_OUTPUT {
                         new ArrayList<SysParam>(
                                 Arrays.asList(
                                         new SysParam(
+                                                SysParam.DBMS_OUTPUT_ID,
                                                 SysParam.DBMS_OUTPUT,
                                                 SysParam.PRM_TYPE_BOOLEAN,
                                                 false))));

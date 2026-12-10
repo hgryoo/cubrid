@@ -1,0 +1,2680 @@
+/*
+ * Copyright 2008 Search Solution Corporation
+ * Copyright 2016 CUBRID Corporation
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ *
+ */
+
+/*
+ * system_parameter.def - the system parameters, one SYSPRM_DEF each
+ *
+ * SYSPRM_DEF (id, name, static flags, datatype, default, value before loading, upper limit, lower limit,
+ *             set_dup, get_dup)
+ *
+ * Keep the entries in the order of their names compared without case; the build fails on an entry out of that order.
+ * system_parameter.h makes enum param_id and prm_Session_flags[], and system_parameter.c makes prm_Def[] and
+ * prm_Names[] from this file, so a PARAM_ID changes whenever a parameter is added: give another process the name of a
+ * parameter, never its id.
+ * The values are written with the PRMV_* macros of system_parameter.c; PRMV_NONE is no value.
+ * A preprocessor directive cannot sit in the macro arguments: an entry whose value differs by build is written whole
+ * in each branch of #if/#else, with the same session bits (SERVER_SESSION_MASK) in every branch.
+ * The history of an entry from before this file: git log -S'PRM_ID_X' <commit>^ -- src/base/system_parameter.[ch],
+ * where <commit> is the one that added this file (git log --diff-filter=A -- src/base/system_parameter.def).
+ * Adding a parameter: see src/base/AGENTS.md. No include guard: it is included once per expansion.
+ */
+
+SYSPRM_DEF (PRM_ID_ACCESS_IP_CONTROL, "access_ip_control",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ACCESS_IP_CONTROL_FILE, "access_ip_control_file",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_STRING,
+	    PRMV_STR ((char *) ""), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ADAPTIVE_FLUSH_CONTROL, "adaptive_flush_control",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ADD_COLUMN_UPDATE_HARD_DEFAULT, "add_column_update_hard_default",
+	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_AGG_HASH_RESPECT_ORDER, "agg_hash_respect_order",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* whether a client of a broker may switch users with the login () method. The password is in the statement text,
+ * so only tests use it; a test harness that turns it on also gets the user back when the CAS restarts.
+ * Not changeable on-line: a client must not be able to turn it on for itself. */
+SYSPRM_DEF (PRM_ID_ALLOW_LOGIN_METHOD_ON_BROKER, "allow_login_method_on_broker",
+	    PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ALLOW_TRUNCATED_STRING, "allow_truncated_string",
+	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ALTER_TABLE_CHANGE_TYPE_STRICT, "alter_table_change_type_strict",
+	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT,
+	    PRM_BOOLEAN,	/* 1 --> 0 */
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ANSI_QUOTES, "ansi_quotes",
+	    PRM_FOR_CLIENT | PRM_TEST_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_ASYNC_COMMIT, "async_commit",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_AUTO_INCREMENT_CACHE_SIZE, "auto_increment_cache_size",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT,
+	    PRM_INTEGER,
+	    PRMV_INT (20), PRMV_INT (20),
+	    PRMV_INT (1000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_AUTO_RESTART_SERVER, "auto_restart_server",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSS_AUTO_SCALING_WINDOW_SIZE, "auto_scaling_window_size",
+	    PRM_FOR_SERVER | PRM_OBSOLETED,
+	    PRM_INTEGER,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_BACKGROUND_ARCHIVING, "background_archiving",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IO_BACKUP_NBUFFERS, "backup_buffer_pages",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (256), PRMV_INT (256),
+	    PRMV_NONE, PRMV_INT (256),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IO_BACKUP_SLEEP_MSECS, "backup_sleep_msecs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IO_BACKUP_MAX_VOLUME_SIZE, "backup_volume_max_size_bytes",
+	    PRM_FOR_SERVER | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (0), PRMV_BIGINT (0),
+	    PRMV_BIGINT (DB_BIGINT_MAX), PRMV_BIGINT (1024 * 32),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BESTSPACE_CACHE_COUNT, "bestspace_cache_count",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (40), PRMV_INT (40),
+	    PRMV_INT (128), PRMV_INT (10),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BESTSPACE_DISTRIBUTED_INSERT, "bestspace_distributed_insert",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BESTSPACE_SHARD_COUNT, "bestspace_shard_count",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (8), PRMV_INT (8),
+	    PRMV_INT (28), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BLOCK_DDL_STATEMENT, "block_ddl_statement",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BLOCK_NOWHERE_STATEMENT, "block_nowhere_statement",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CALL_STACK_DUMP_ACTIVATION, "call_stack_dump_activation_list",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST (NULL), PRMV_INT_LIST ((int *) int_list_initial),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CALL_STACK_DUMP_DEACTIVATION, "call_stack_dump_deactivation_list",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST (NULL), PRMV_INT_LIST ((int *) int_list_initial),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CALL_STACK_DUMP_ON_ERROR, "call_stack_dump_on_error",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CDC_LOGGING_DEBUG, "cdc_logging_debug",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CHECK_PEER_ALIVE, "check_peer_alive",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_CLIENT_SESSION,
+	    PRM_KEYWORD,
+	    PRMV_INT (CSS_CHECK_PEER_ALIVE_BOTH), PRMV_INT (CSS_CHECK_PEER_ALIVE_BOTH),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_CHECKPOINT_NPAGES, "checkpoint_every_npages",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (100000), PRMV_INT (100000),
+	    PRMV_NONE, PRMV_INT (10),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_CHECKPOINT_SIZE, "checkpoint_every_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (100000), PRMV_INT (100000),
+	    PRMV_NONE, PRMV_INT (10),
+	    prm_size_to_log_pages, prm_log_pages_to_size)
+SYSPRM_DEF (PRM_ID_LOG_CHECKPOINT_INTERVAL, "checkpoint_interval",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (360), PRMV_INT (360),
+	    PRMV_NONE, PRMV_INT (60),
+	    prm_msec_to_sec, prm_sec_to_msec)
+/* This parameter is stored in units of sec. */
+SYSPRM_DEF (PRM_ID_LOG_CHECKPOINT_INTERVAL_SECS, "checkpoint_interval_in_mins",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (360), PRMV_INT (360),
+	    PRMV_NONE, PRMV_INT (60),
+	    prm_min_to_sec, prm_sec_to_min)
+SYSPRM_DEF (PRM_ID_LOG_CHECKPOINT_SLEEP_MSECS, "checkpoint_sleep_msecs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CLIENT_CLASS_CACHE_DEBUG, "client_class_cache_debug",
+	    PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COMMIT_ON_SHUTDOWN, "commit_on_shutdown",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ENABLE_HISTO, "communication_histogram",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COMPACTDB_PAGE_RECLAIM_ONLY, "compactdb_page_reclaim_only",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* compat_mode sets the parameters of prm_Compat_mode_values[]; prm_check_environment () applies it after them */
+SYSPRM_DEF (PRM_ID_COMPAT_MODE, "compat_mode",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_COMPOUND,
+	    PRM_KEYWORD,
+	    PRMV_INT (COMPAT_CUBRID), PRMV_INT (COMPAT_CUBRID),
+	    PRMV_INT (COMPAT_ORACLE), PRMV_INT (COMPAT_CUBRID),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COMPAT_NUMERIC_DIVISION_SCALE, "compat_numeric_division_scale",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_HA_CONTEXT | PRM_FOR_PL_CONTEXT | PRM_HIDDEN |
+	    PRM_DEPRECATED,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COMPAT_PRIMARY_KEY, "compat_primary_key",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COMPENSATE_DEBUG, "compensate_debug",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CONNECTION_LOGGING, "connection_logging",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TCP_CONNECTION_TIMEOUT, "connection_timeout",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_INTEGER,
+	    PRMV_INT (5), PRMV_INT (5),
+	    PRMV_NONE, PRMV_INT (-1),
+	    NULL, NULL)
+/* Optimizer cost unit prices of query_planner.c (CBRD-27126). The optimizer runs on the client, so these are
+ * PRM_FOR_CLIENT and take effect from the next compilation after SET SYSTEM PARAMETERS.
+ * PRM_FOR_QRY_STRING puts a tuned value into the XASL cache key (like max_hash_list_scan_size):
+ * without it a session that changes a price keeps hitting plans another session -- or its own
+ * past -- compiled under the old prices, and a new session inherits them. Only values that
+ * differ from the default are appended, so an untouched configuration keeps its cache keys.
+ * Every default is the literal query_planner.c used to hard-code, so an untouched
+ * configuration prices plans exactly as before. cost_seq_page is the unit of the model
+ * (one sequential page read = 1.0); tune the others as ratios to it. The per-tuple CPU
+ * price is an integer reciprocal, cost_cpu_tuples_per_page = 400 ("one page read costs as
+ * much as handling 400 tuples"), because the former literal 0.0025 has no exact float and
+ * 1.0 / 400 reproduces that double bit for bit; a float parameter would have shifted every
+ * cost by 2e-8 and flipped .5 roundings in plan dumps. Its lower bound is 1 (a divisor).
+ * A lower bound of 0 is allowed on the page prices, as in PostgreSQL, to price a term as
+ * free. cost_effective_cache_pages is a floor of the cache the optimizer assumes: the
+ * server's data_buffer_pages is used when larger (CBRD-27474), so 0 or a small value does not
+ * lower the cache below the buffer. It is denominated in pages (not bytes) so the default
+ * equals the former 32768 on every page size. */
+SYSPRM_DEF (PRM_ID_COST_CPU_TUPLES_PER_PAGE, "cost_cpu_tuples_per_page",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_INTEGER,
+	    PRMV_INT (400), PRMV_INT (400),
+	    PRMV_INT (100000000), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COST_EFFECTIVE_CACHE_PAGES, "cost_effective_cache_pages",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_INTEGER,
+	    PRMV_INT (32768), PRMV_INT (32768),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COST_HEAP_FETCH_PER_OID, "cost_heap_fetch_per_oid",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_INTEGER,
+	    PRMV_INT (5), PRMV_INT (5),
+	    PRMV_INT (100000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COST_RANDOM_PAGE, "cost_random_page",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (1.0f), PRMV_FLOAT (1.0f),
+	    PRMV_FLOAT (100000.0f), PRMV_FLOAT (0.0f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_COST_SEQ_PAGE, "cost_seq_page",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (1.0f), PRMV_FLOAT (1.0f),
+	    PRMV_FLOAT (100000.0f), PRMV_FLOAT (0.0f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TB_DEFAULT_REUSE_OID, "create_table_reuseoid",
+	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSQL_AUTO_COMMIT, "csql_auto_commit",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSQL_HISTORY_NUM, "csql_history_num",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_INTEGER,
+	    PRMV_INT (50), PRMV_INT (50),
+	    PRMV_INT (200), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSQL_SINGLE_LINE_MODE, "csql_single_line_mode",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CTE_MAX_RECURSIONS, "cte_max_recursions",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_CLIENT,
+	    PRM_INTEGER,
+	    PRMV_INT (2000), PRMV_INT (2000),
+	    PRMV_INT (1000000), PRMV_INT (2),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TCP_PORT_ID, "cubrid_port_id",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (1523), PRMV_INT (1523),
+	    PRMV_INT (USHRT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_AOUT_RATIO, "data_aout_ratio",
+	    PRM_FOR_SERVER | PRM_RELOADABLE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (0.0f), PRMV_FLOAT (0.0f),
+	    PRMV_FLOAT (3.0), PRMV_FLOAT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_BUFFER_FLUSH_RATIO, "data_buffer_flush_ratio",
+	    PRM_FOR_SERVER | PRM_HIDDEN | PRM_USER_CHANGE,	/* todo: why user change? */
+	    PRM_FLOAT,
+	    PRMV_FLOAT (0.01f), PRMV_FLOAT (0.01f),
+	    PRMV_FLOAT (0.95f), PRMV_FLOAT (0.01f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_NEIGHBOR_FLUSH_NONDIRTY, "data_buffer_neighbor_flush_nondirty",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_NEIGHBOR_FLUSH_PAGES, "data_buffer_neighbor_flush_pages",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (8), PRMV_INT (8),
+	    PRMV_INT (32), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_NBUFFERS, "data_buffer_pages",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (32768), PRMV_INT (32768),
+	    PRMV_NONE, PRMV_INT (1024),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_SEQUENTIAL_VICTIM_FLUSH, "data_buffer_sequential_victim_flush",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PAGE_BUFFER_SIZE, "data_buffer_size",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (32768), PRMV_INT (32768),
+	    PRMV_NONE, PRMV_INT (1024),
+	    prm_size_to_io_pages, prm_io_pages_to_size)
+SYSPRM_DEF (PRM_ID_DATA_FILE_ADVISE, "data_file_os_advise",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (6), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CFG_DB_HOSTS, "db_hosts",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DB_VOLUME_SIZE, "db_volume_size",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (536870912ULL), PRMV_BIGINT (536870912ULL),	/* 512M */
+	    PRMV_BIGINT (21474836480ULL), PRMV_BIGINT (0),	/* 20G */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DBFILES_PROTECT, "dbfiles_protect",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DBLINK_AUTO_COMMIT, "dblink_auto_commit",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DDL_AUDIT_LOG, "ddl_audit_log",
+	    PRM_FOR_CLIENT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DDL_AUDIT_LOG_SIZE, "ddl_audit_log_size",
+	    PRM_FOR_CLIENT | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (10485760ULL), PRMV_BIGINT (10485760ULL),	/* 10M */
+	    PRMV_BIGINT (2147483648ULL), PRMV_BIGINT (10485760ULL),	/* 2G */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LK_RUN_DEADLOCK_INTERVAL, "deadlock_detection_interval_in_secs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (1.0f), PRMV_FLOAT (1.0f),
+	    PRMV_NONE, PRMV_FLOAT (0.1f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEBUG_AUTOCOMMIT, "debug_autocommit",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEBUG_ES, "debug_external_storage",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEBUG_BESTSPACE, "debug_heap_bestspace",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEBUG_LOG_ARCHIVES, "debug_log_archives",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEBUG_LOGWR, "debug_log_writer",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEBUG_REPLICATION_DATA, "debug_replication_data",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* The DEDUPLICATE index feature was removed; the value is accepted and ignored. */
+SYSPRM_DEF (PRM_ID_DEDUPLICATE_KEY_LEVEL, "deduplicate_key_level",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_USER_CHANGE | PRM_DEPRECATED,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_INT (14), PRMV_INT (-1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEFAULT_HISTOGRAM_BUCKET_COUNT, "default_histogram_bucket_count",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (300), PRMV_INT (300),
+	    PRMV_INT (1000), PRMV_INT (4),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DEFAULT_WEEK_FORMAT, "default_week_format",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_HA_CONTEXT,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (7), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_CHKPT_DETAILED, "detailed_checkpoint_logging",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DISK_LOGGING, "disk_logging_debug",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DL_FORK, "dl_fork",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DONT_REUSE_HEAP_FILE, "dont_reuse_heap_file",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DWB_BLOCKS, "double_write_buffer_blocks",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (2), PRMV_INT (2),
+	    PRMV_INT (32), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ENABLE_DWB_FLUSH_THREAD, "double_write_buffer_enable_flush_thread",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DWB_LOGGING, "double_write_buffer_logging",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DWB_SIZE, "double_write_buffer_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT ((2 * 1024 * 1024)), PRMV_INT ((2 * 1024 * 1024)),	/* 2M */
+	    PRMV_INT ((32 * 1024 * 1024)), PRMV_INT (0),	/* 32M */
+	    NULL, NULL)
+/* eager receive: the transaction thread waits on its socket for the next request; 0 disables */
+SYSPRM_DEF (PRM_ID_CSS_EAGER_RECEIVE_WINDOW_IN_MSECS, "eager_receive_window_in_msecs",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (2), PRMV_INT (2),
+	    PRMV_INT (50), PRMV_INT (0),	/* 0 disables */
+	    NULL, NULL)
+/* account policy (CBRD-28363): on, a user cannot be created or left without a password, and a password given in
+ * plain text to CREATE USER / ALTER USER / db_set_password must satisfy au_check_password_policy (). The client
+ * takes the server's value, so a client cubrid.conf cannot turn it off; not changeable on-line. */
+SYSPRM_DEF (PRM_ID_ENABLE_ACCOUNT_POLICY, "enable_account_policy",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#if defined(NDEBUG)
+SYSPRM_DEF (PRM_ID_ENABLE_JVM_HEAP_DUMP, "enable_jvm_heap_dump",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#else
+SYSPRM_DEF (PRM_ID_ENABLE_JVM_HEAP_DUMP, "enable_jvm_heap_dump",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#endif
+SYSPRM_DEF (PRM_ID_ENABLE_LAZY_PREDICATE_READ, "enable_lazy_predicate_read",
+	    PRM_FOR_SERVER | PRM_HIDDEN | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ENABLE_MEMORY_MONITORING, "enable_memory_monitoring",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ENABLE_STRING_COMPRESSION, "enable_string_compression",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_BTREE_DEBUG, "er_btree_debug",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#if !defined(NDEBUG)
+SYSPRM_DEF (PRM_ID_ER_LOG_DEBUG, "er_log_debug",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#else
+SYSPRM_DEF (PRM_ID_ER_LOG_DEBUG, "er_log_debug",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#endif
+SYSPRM_DEF (PRM_ID_REPR_CACHE_LOG, "er_log_repr_cache",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_LOG_TDE, "er_log_tde",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_LOG_VACUUM, "er_log_vacuum",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_LOG_FILE, "error_log",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER,
+	    PRM_STRING,
+	    PRMV_STR ((char *) sysprm_error_log_file), PRMV_STR ((char *) sysprm_error_log_file),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_LOG_LEVEL, "error_log_level",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER,
+	    PRM_KEYWORD,
+	    PRMV_INT (ER_NOTIFICATION_SEVERITY), PRMV_INT (ER_NOTIFICATION_SEVERITY),
+	    PRMV_INT (ER_NOTIFICATION_SEVERITY), PRMV_INT (ER_FATAL_ERROR_SEVERITY),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_PRODUCTION_MODE, "error_log_production_mode",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_GET_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_LOG_SIZE, "error_log_size",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT ((512 * 1024 * 1024)), PRMV_INT ((512 * 1024 * 1024)),	/* 512M */
+	    PRMV_NONE, PRMV_INT ((100 * 80)),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_LOG_WARNING, "error_log_warning",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_GET_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_EVENT_ACTIVATION, "event_activation_list",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST (NULL), PRMV_INT_LIST ((int *) int_list_initial),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_EVENT_HANDLER, "event_handler",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_EXAMINE_CLIENT_CACHED_LOCKS, "examine_client_cached_locks",
+	    PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_EXTENDED_STATISTICS_ACTIVATION, "extended_statistics_activation",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT,
+	    PRM_INTEGER,
+	    PRMV_INT (PERFMON_ACTIVATION_FLAG_DETAILED_BTREE_PAGE | PERFMON_ACTIVATION_FLAG_MVCC_SNAPSHOT |
+	      PERFMON_ACTIVATION_FLAG_LOCK_OBJECT | PERFMON_ACTIVATION_FLAG_PB_HASH_ANCHOR),
+	    PRMV_INT (PERFMON_ACTIVATION_FLAG_DETAILED_BTREE_PAGE | PERFMON_ACTIVATION_FLAG_MVCC_SNAPSHOT |
+	      PERFMON_ACTIVATION_FLAG_LOCK_OBJECT | PERFMON_ACTIVATION_FLAG_PB_HASH_ANCHOR),
+	    PRMV_INT (PERFMON_ACTIVATION_FLAG_MAX_VALUE), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FAULT_INJECTION_ACTION_PREFER_ABORT_TO_EXIT, "fault_injection_action_prefer_abort_to_exit",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FAULT_INJECTION_IDS, "fault_injection_ids",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST (NULL), PRMV_INT_LIST ((int *) int_list_initial),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FAULT_INJECTION_TEST, "fault_injection_test",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_KEYWORD,
+	    PRMV_INT (FI_GROUP_NONE), PRMV_INT (FI_GROUP_NONE),
+	    PRMV_INT (FI_GROUP_MAX), PRMV_INT (FI_GROUP_NONE),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IO_LOCKF_ENABLE, "file_lock",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FILE_LOGGING, "file_logging_debug",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* Except for QA or TEST purposes, never use it. */
+SYSPRM_DEF (PRM_ID_FIRST_LOG_PAGEID, "first_log_pageid",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (0ULL), PRMV_BIGINT (0ULL),
+	    PRMV_BIGINT (LOGPAGEID_MAX), PRMV_BIGINT (0ULL),
+	    NULL, NULL)
+/* Hidden parameter For QA test */
+SYSPRM_DEF (PRM_ID_FLASHBACK_MAX_TRANSACTION, "flashback_max_transaction",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (INT_MAX), PRMV_INT (INT_MAX),
+	    PRMV_INT (INT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FLASHBACK_TIMEOUT, "flashback_timeout",
+	    PRM_FOR_CLIENT,
+	    PRM_INTEGER,
+	    PRMV_INT (300), PRMV_INT (0),
+	    PRMV_INT (3600), PRMV_INT (0),
+	    NULL, NULL)
+/* Hidden parameter For QA test */
+SYSPRM_DEF (PRM_ID_FLASHBACK_WIN_SIZE, "flashback_win_size",
+	    PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (INT_MAX),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FORCE_REMOVE_LOG_ARCHIVES, "force_remove_log_archives",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FORCE_RESTART_TO_SKIP_RECOVERY, "force_restart_to_skip_recovery",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_GC_ENABLE, "garbage_collection",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_DEPRECATED,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_GENERAL_RESERVE_01, "general_reserve_01",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_GENERIC_VOL_PREALLOC_SIZE, "generic_vol_prealloc_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_OBSOLETED,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (52428800ULL), PRMV_BIGINT (0ULL),	/* 50M */
+	    PRMV_BIGINT (21474836480ULL), PRMV_BIGINT (0ULL),	/* 20G */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_GROUP_COMMIT_INTERVAL_MSECS, "group_commit_interval_in_msecs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_GROUP_CONCAT_MAX_LEN, "group_concat_max_len",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (1024), PRMV_BIGINT (1024),
+	    PRMV_BIGINT (INT_MAX), PRMV_BIGINT (4),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_APPLY_MAX_MEM_SIZE, "ha_apply_max_mem_size",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_APPLY_MAX_MEM_SIZE), PRMV_INT (HB_DEFAULT_APPLY_MAX_MEM_SIZE),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_APPLYLOGDB_IGNORE_ERROR_LIST, "ha_applylogdb_ignore_error_list",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST (NULL), PRMV_INT_LIST ((int *) int_list_initial),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_APPLYLOGDB_LOG_WAIT_TIME_IN_SECS, "ha_applylogdb_log_wait_time_in_secs",
+	    PRM_FOR_CLIENT | PRM_FOR_HA | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_NONE, PRMV_INT (-1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL, "ha_applylogdb_max_commit_interval",
+	    PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (500), PRMV_INT (500),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS, "ha_applylogdb_max_commit_interval_in_msecs",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (500), PRMV_INT (500),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_APPLYLOGDB_RETRY_ERROR_LIST, "ha_applylogdb_retry_error_list",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST (NULL), PRMV_INT_LIST ((int *) int_list_initial),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_CALC_SCORE_INTERVAL_IN_MSECS, "ha_calc_score_interval_in_msecs",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_CALC_SCORE_INTERVAL_IN_MSECS), PRMV_INT (HB_DEFAULT_CALC_SCORE_INTERVAL_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_CHANGEMODE_INTERVAL_IN_MSECS, "ha_changemode_interval_in_msecs",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_CHANGEMODE_INTERVAL_IN_MSECS), PRMV_INT (HB_DEFAULT_CHANGEMODE_INTERVAL_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_CHECK_DISK_FAILURE_INTERVAL_IN_SECS, "ha_check_disk_failure_interval",
+	    PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (15), PRMV_INT (15),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    prm_msec_to_sec, prm_sec_to_msec)
+SYSPRM_DEF (PRM_ID_HA_COPY_LOG_BASE, "ha_copy_log_base",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_COPY_LOG_MAX_ARCHIVES, "ha_copy_log_max_archives",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_COPY_LOG_TIMEOUT, "ha_copy_log_timeout",
+	    PRM_FOR_SERVER | PRM_FOR_HA | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (5), PRMV_INT (5),
+	    PRMV_INT (INT_MAX), PRMV_INT (-1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_COPY_SYNC_MODE, "ha_copy_sync_mode",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_DB_LIST, "ha_db_list",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_DELAY_LIMIT_IN_SECS, "ha_delay_limit",
+	    PRM_FOR_SERVER | PRM_FOR_HA | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    prm_msec_to_sec, prm_sec_to_msec)
+SYSPRM_DEF (PRM_ID_HA_DELAY_LIMIT_DELTA_IN_SECS, "ha_delay_limit_delta",
+	    PRM_FOR_SERVER | PRM_FOR_HA | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    prm_msec_to_sec, prm_sec_to_msec)
+/* Temporary test switch for replication-option validation, filtering and schema output.
+ * Disabled by default for existing tests; HA tests must enable it explicitly.
+ * Disabling it also restores PRIMARY KEY-only selection for row replication.
+ * The db_class view includes is_replication_class only when enabled at view creation/rebuild time.
+ * Stored class flags remain unchanged.
+ * Not changeable on-line; clients use the server value after connecting. */
+SYSPRM_DEF (PRM_ID_HA_ENABLE_REPLICATION_OPTION, "ha_enable_replication_option",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_SQL_LOGGING, "ha_enable_sql_logging",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_FAILOVER_WAIT_TIME_IN_MSECS, "ha_failover_wait_time_in_msecs",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_FAILOVER_WAIT_TIME_IN_MSECS), PRMV_INT (HB_DEFAULT_FAILOVER_WAIT_TIME_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_HEARTBEAT_INTERVAL_IN_MSECS, "ha_heartbeat_interval_in_msecs",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_HEARTBEAT_INTERVAL_IN_MSECS), PRMV_INT (HB_DEFAULT_HEARTBEAT_INTERVAL_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_INIT_TIMER_IN_MSECS, "ha_init_timer_in_msec",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_INIT_TIMER_IN_MSECS), PRMV_INT (HB_DEFAULT_INIT_TIMER_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_LOG_APPLIER_STATE, "ha_log_applier_state",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_KEYWORD,
+	    PRMV_INT (HA_LOG_APPLIER_STATE_UNREGISTERED), PRMV_INT (HA_LOG_APPLIER_STATE_UNREGISTERED),
+	    PRMV_INT (HA_LOG_APPLIER_STATE_ERROR), PRMV_INT (HA_LOG_APPLIER_STATE_UNREGISTERED),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_MAX_HEARTBEAT_GAP, "ha_max_heartbeat_gap",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_MAX_HEARTBEAT_GAP), PRMV_INT (HB_DEFAULT_MAX_HEARTBEAT_GAP),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_MAX_PROCESS_DEREG_CONFIRM, "ha_max_process_dereg_confirm",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_MAX_PROCESS_DEREG_CONFIRM), PRMV_INT (HB_DEFAULT_MAX_PROCESS_DEREG_CONFIRM),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_MAX_PROCESS_START_CONFIRM, "ha_max_process_start_confirm",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_MAX_PROCESS_START_CONFIRM), PRMV_INT (HB_DEFAULT_MAX_PROCESS_START_CONFIRM),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_MODE, "ha_mode",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_HA | PRM_FORCE_SERVER,
+	    PRM_KEYWORD,
+	    PRMV_INT (HA_MODE_OFF), PRMV_INT (HA_MODE_OFF),
+	    PRMV_INT (HA_MODE_REPLICA), PRMV_INT (HA_MODE_OFF),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_MODE_FOR_SA_UTILS_ONLY, "ha_mode_for_sa_utils_only",
+	    PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_KEYWORD,
+	    PRMV_INT (HA_MODE_OFF), PRMV_INT (HA_MODE_OFF),
+	    PRMV_INT (HA_MODE_REPLICA), PRMV_INT (HA_MODE_OFF),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_NODE_LIST, "ha_node_list",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_RELOADABLE | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_PING_HOSTS, "ha_ping_hosts",
+	    PRM_FOR_CLIENT | PRM_RELOADABLE | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_PING_TIMEOUT, "ha_ping_timeout",
+	    PRM_FOR_CLIENT | PRM_RELOADABLE | PRM_FOR_HA | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    /* NOTE: It is difficult to determine an accurate default value for TCP connection timeout, so the default value of the connection_time system parameter is followed. */
+	    PRMV_INT (5), PRMV_INT (5),
+	    PRMV_INT (INT_MAX / 1000), PRMV_INT (0),	/* divided by msecs */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_PORT_ID, "ha_port_id",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_HA_PORT_ID), PRMV_INT (HB_DEFAULT_HA_PORT_ID),
+	    PRMV_INT (USHRT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_PROCESS_DEREG_CONFIRM_INTERVAL_IN_MSECS, "ha_process_dereg_confirm_interval_in_msecs",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_DEREG_CONFIRM_INTERVAL_IN_MSECS),
+	    PRMV_INT (HB_DEFAULT_DEREG_CONFIRM_INTERVAL_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_PROCESS_START_CONFIRM_INTERVAL_IN_MSECS, "ha_process_start_confirm_interval_in_msecs",
+	    PRM_FOR_CLIENT | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_START_CONFIRM_INTERVAL_IN_MSECS),
+	    PRMV_INT (HB_DEFAULT_START_CONFIRM_INTERVAL_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_REPL_ENABLE_SERVER_SIDE_UPDATE, "ha_repl_enable_server_side_update",
+	    PRM_FOR_HA | PRM_HIDDEN | PRM_DEPRECATED,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_REPL_FILTER_FILE, "ha_repl_filter_file",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR ((char *) ""), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_REPL_FILTER_TYPE, "ha_repl_filter_type",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_KEYWORD,
+	    PRMV_INT (REPL_FILTER_NONE), PRMV_INT (REPL_FILTER_NONE),
+	    PRMV_INT (REPL_FILTER_EXCLUDE_TBL), PRMV_INT (REPL_FILTER_NONE),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_REPLICA_DELAY_IN_SECS, "ha_replica_delay",
+	    PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    prm_msec_to_sec, prm_sec_to_msec)
+SYSPRM_DEF (PRM_ID_HA_REPLICA_LIST, "ha_replica_list",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_RELOADABLE | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_REPLICA_TIME_BOUND, "ha_replica_time_bound",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_SERVER_STATE, "ha_server_state",
+	    PRM_FOR_SERVER | PRM_HIDDEN | PRM_FOR_HA,
+	    PRM_KEYWORD,
+	    PRMV_INT (HA_SERVER_STATE_IDLE), PRMV_INT (HA_SERVER_STATE_IDLE),
+	    PRMV_INT (HA_SERVER_STATE_DEAD), PRMV_INT (HA_SERVER_STATE_IDLE),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_SQL_LOG_MAX_COUNT, "ha_sql_log_max_count",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (2), PRMV_INT (2),
+	    PRMV_INT (5), PRMV_INT (2),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_SQL_LOG_MAX_SIZE_IN_MB, "ha_sql_log_max_size_in_mbytes",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_INTEGER,
+	    PRMV_INT (50), PRMV_INT (INT_MIN),
+	    PRMV_INT (2048), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_SQL_LOG_PATH, "ha_sql_log_path",
+	    PRM_FOR_CLIENT | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_TCP_PING_HOSTS, "ha_tcp_ping_hosts",
+	    PRM_FOR_CLIENT | PRM_RELOADABLE | PRM_FOR_HA,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HA_UNACCEPTABLE_PROC_RESTART_TIMEDIFF_IN_MSECS, "ha_unacceptable_proc_restart_timediff",
+	    PRM_FOR_CLIENT | PRM_FOR_HA | PRM_TIME_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (HB_DEFAULT_UNACCEPTABLE_PROC_RESTART_TIMEDIFF_IN_MSECS),
+	    PRMV_INT (HB_DEFAULT_UNACCEPTABLE_PROC_RESTART_TIMEDIFF_IN_MSECS),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HARDWARE_AFFINITY, "hardware_affinity",
+	    PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* hash join: the runtime filter one input's keys make for the other input's outermost scan */
+SYSPRM_DEF (PRM_ID_HASH_JOIN_RUNTIME_FILTER, "hash_join_runtime_filter",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HEAP_INFO_CACHE_LOGGING, "heap_info_cache_logging",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HOSTVAR_LATE_BINDING, "hostvar_late_binding",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HOSTVAR_PEEKING, "hostvar_peeking",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IGNORE_TRAILING_SPACE, "ignore_trailing_space",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* CBRD-27235: index build sort parameters, independent of the query sort (sort_buffer_size,
+ * parallel_sort_page_threshold). index_build_parallelism = -1 follows the parallelism parameter. */
+SYSPRM_DEF (PRM_ID_INDEX_BUILD_BUFFER_SIZE, "index_build_buffer_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (4096), PRMV_INT (4096),
+	    PRMV_NONE, PRMV_INT (4),
+	    prm_size_to_io_pages, prm_io_pages_to_size)
+/* CBRD-27236: the most temp files a merge pass of the index build sort reads from, which is otherwise half the
+ * sort buffer in pages. The default 256 bounds the temp space of a build whose runs are short: a key longer than a
+ * page makes runs of a page, and each temp file takes at least a sector, so with no cap a 64M sort buffer can
+ * reserve a sector for each of 2,048 files. The data sectors of the heap bound the files as well, so that they
+ * reserve no more space than the heap takes; the workers of a parallel build each take their share of the sectors.
+ * The cap changes nothing while the runs are no more than 256, and beyond it adds a pass, which writes and reads
+ * the sort data once more. 0 sets no cap. A lower cap also suits a device whose reads slow down to a third or less
+ * when thousands of runs are read by turns, such as a volume of about 1,000 read IOPS (see
+ * btsort_get_num_half_tmpfiles ()). Changeable on-line, for the CREATE INDEX statements that follow. */
+SYSPRM_DEF (PRM_ID_INDEX_BUILD_MERGE_FANIN, "index_build_merge_fanin",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (256), PRMV_INT (256),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+/* a logged parallel index build lets the shard workers put the leaves and the leader append their page logs;
+ * off, the leader puts the leaves of one merged run itself. Changeable on-line, for the builds that follow. */
+SYSPRM_DEF (PRM_ID_INDEX_BUILD_PARALLEL_LEAF, "index_build_parallel_leaf",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INDEX_BUILD_PARALLELISM, "index_build_parallelism",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_INT (PRM_MAX_PARALLELISM), PRMV_INT (-1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IB_TASK_MEMSIZE, "index_load_task_memsize",
+	    PRM_FOR_SERVER | PRM_SIZE_UNIT | PRM_HIDDEN,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (16 * ONE_M), PRMV_BIGINT (16 * ONE_M),
+	    PRMV_BIGINT (128 * ONE_M), PRMV_BIGINT (ONE_K),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BT_INDEX_SCAN_OID_ORDER, "index_scan_in_oid_order",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INDEX_SCAN_KEY_BUFFER_PAGES, "index_scan_key_buffer_pages",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (20), PRMV_INT (20),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INDEX_SCAN_KEY_BUFFER_SIZE, "index_scan_key_buffer_size",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (20), PRMV_INT (20),
+	    PRMV_NONE, PRMV_INT (0),
+	    prm_size_to_io_pages, prm_io_pages_to_size)
+SYSPRM_DEF (PRM_ID_BT_OID_NBUFFERS, "index_scan_oid_buffer_pages",
+	    PRM_FOR_SERVER | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (4.0f), PRMV_FLOAT (4.0f),
+	    PRMV_FLOAT (16.0f), PRMV_FLOAT (0.049999f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BT_OID_BUFFER_SIZE, "index_scan_oid_buffer_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (4.0f), PRMV_FLOAT (4.0f),
+	    PRMV_FLOAT (16.0f), PRMV_FLOAT (0.049999f),
+	    prm_size_to_io_pages, prm_io_pages_to_size)
+#if !defined(NDEBUG)
+SYSPRM_DEF (PRM_ID_INDEX_SORT_METHOD, "index_sort_method",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_KEYWORD,
+	    PRMV_INT (INDEX_SORT_METHOD_AUTO), PRMV_INT (INDEX_SORT_METHOD_AUTO),
+	    PRMV_INT (INDEX_SORT_METHOD_COMPARE), PRMV_INT (INDEX_SORT_METHOD_AUTO),
+	    NULL, NULL)
+#else
+SYSPRM_DEF (PRM_ID_INDEX_SORT_METHOD, "index_sort_method",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_KEYWORD,
+	    PRMV_INT (INDEX_SORT_METHOD_COMPARE), PRMV_INT (INDEX_SORT_METHOD_COMPARE),
+	    PRMV_INT (INDEX_SORT_METHOD_COMPARE), PRMV_INT (INDEX_SORT_METHOD_AUTO),
+	    NULL, NULL)
+#endif
+SYSPRM_DEF (PRM_ID_BT_UNFILL_FACTOR, "index_unfill_factor",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (0.05f), PRMV_FLOAT (0.05f),
+	    PRMV_FLOAT (0.5f), PRMV_FLOAT (0.0f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_WS_HASHTABLE_SIZE, "initial_workspace_table_size",
+	    PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (4096), PRMV_INT (4096),
+	    PRMV_NONE, PRMV_INT (1024),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_EXIT_ASK, "inquire_on_exit",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (ER_EXIT_DEFAULT), PRMV_INT (ER_EXIT_DEFAULT),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INSERT_MODE, "insert_execution_mode",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1 + 2), PRMV_INT (1 + 2),
+	    PRMV_INT (31 /* For backward compatibility */), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INTL_CHECK_INPUT_STRING, "intl_check_input_string",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INTL_COLLATION, "intl_collation",
+	    PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_USER_CHANGE | PRM_FOR_HA_CONTEXT | PRM_FOR_PL_CONTEXT,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR (NULL),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INTL_DATE_LANG, "intl_date_lang",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_FOR_HA_CONTEXT |
+	    PRM_FOR_PL_CONTEXT,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR (NULL),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INTL_MBS_SUPPORT, "intl_mbs_support",
+	    PRM_FOR_CLIENT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_INTL_NUMBER_LANG, "intl_number_lang",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_FOR_HA_CONTEXT |
+	    PRM_FOR_PL_CONTEXT,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR (NULL),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_ISOLATION_LEVEL, "isolation_level",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_KEYWORD,
+	    PRMV_INT (TRAN_READ_COMMITTED), PRMV_INT (TRAN_READ_COMMITTED),
+	    PRMV_INT (TRAN_SERIALIZABLE), PRMV_INT (TRAN_READ_COMMITTED),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_JAVA_STORED_PROCEDURE, "java_stored_procedure",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_RELOADABLE | PRM_DEPRECATED | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_JAVA_STORED_PROCEDURE_DEBUG, "java_stored_procedure_debug",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_JAVA_STORED_PROCEDURE_JVM_OPTIONS, "java_stored_procedure_jvm_options",
+	    PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN,
+	    PRM_STRING,
+	    PRMV_STR ((char *) ""), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_JAVA_STORED_PROCEDURE_PORT, "java_stored_procedure_port",
+	    PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (65535), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_JAVA_STORED_PROCEDURE_UDS, "java_stored_procedure_uds",
+	    PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_JSON_LOG_ALLOCATIONS, "json_log_allocations",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_JSON_MAX_ARRAY_IDX, "json_max_array_idx",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (64 * ONE_K), PRMV_INT (64 * ONE_K),
+	    PRMV_INT (ONE_M), PRMV_INT (ONE_K),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LIKE_TERM_SELECTIVITY, "like_term_selectivity",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (0.1f), PRMV_FLOAT (0.1f),
+	    PRMV_FLOAT (1.0f), PRMV_FLOAT (0.0f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOADDB_FLUSH_INTERVAL, "load_flush_interval",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOADDB_WORKER_COUNT, "loaddb_worker_count",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (8), PRMV_INT (8),
+	    PRMV_INT (64), PRMV_INT (2),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LK_ESCALATION_AT, "lock_escalation",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (100000), PRMV_INT (100000),
+	    PRMV_NONE, PRMV_INT (5),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LK_TIMEOUT, "lock_timeout",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_TIME_UNIT | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),	/* Infinite */
+	    PRMV_NONE, PRMV_INT (-1),
+	    prm_msec_to_sec, prm_sec_to_msec)
+SYSPRM_DEF (PRM_ID_LK_TIMEOUT_SECS, "lock_timeout_in_secs",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_DEPRECATED,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),	/* Infinite */
+	    PRMV_NONE, PRMV_INT (-1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LK_TIMEOUT_MESSAGE_DUMP_LEVEL, "lock_timeout_message_type",
+	    PRM_OBSOLETED,
+	    PRM_NO_TYPE,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* Debugging system parameter */
+SYSPRM_DEF (PRM_ID_LOG_BTREE_OPS, "log_btree_operations",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_NBUFFERS, "log_buffer_pages",
+	    PRM_FOR_SERVER | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    /* 16k pages => 64M / 128M / 256M based on log page size */
+	    PRMV_INT (16 * ONE_K), PRMV_INT (LOGPB_BUFFER_NPAGES_LOWER),
+	    PRMV_NONE, PRMV_INT (LOGPB_BUFFER_NPAGES_LOWER),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_BUFFER_SIZE, "log_buffer_size",
+	    PRM_FOR_SERVER | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    /* 16k pages => 64M / 128M / 256M based on log page size */
+	    PRMV_INT (16 * ONE_K), PRMV_INT (LOGPB_BUFFER_NPAGES_LOWER),
+	    PRMV_NONE, PRMV_INT (LOGPB_BUFFER_NPAGES_LOWER),
+	    prm_size_to_log_pages, prm_log_pages_to_size)
+SYSPRM_DEF (PRM_ID_LOG_COMPRESS, "log_compress",
+	    PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_SWEEP_CLEAN, "log_file_sweep_clean",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_BG_FLUSH_NUM_PAGES, "log_flush_every_npages",
+	    PRM_OBSOLETED,
+	    PRM_NO_TYPE,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_BG_FLUSH_INTERVAL_MSECS, "log_flush_interval_in_msecs",
+	    PRM_OBSOLETED,
+	    PRM_NO_TYPE,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_HEADER_FLUSH_INTERVAL, "log_header_flush_interval_in_secs",
+	    PRM_OBSOLETED,
+	    PRM_NO_TYPE,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_MAX_ARCHIVES, "log_max_archives",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (INT_MAX), PRMV_INT (INT_MAX),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_PGBUF_VICTIM_FLUSH, "log_pgbuf_victim_flush",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_QUERY_LISTS, "log_query_lists",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_TRACE_DEBUG, "log_trace_debug",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_TRACE_FLUSH_TIME_MSECS, "log_trace_flush_time",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_TIME_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_UNIQUE_STATS, "log_unique_stats",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_VOLUME_SIZE, "log_volume_size",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (536870912ULL), PRMV_BIGINT (536870912ULL),	/* 512M */
+	    PRMV_BIGINT (4294967296ULL), PRMV_BIGINT (20971520ULL),	/* 4G */ /* 20M */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOGPB_LOGGING_DEBUG, "logpb_logging_debug",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_LRU_BUFFER_RATIO, "lru_buffer_ratio",
+	    PRM_FOR_SERVER | PRM_RELOADABLE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (0.05f), PRMV_FLOAT (0.05f),
+	    PRMV_FLOAT (0.90f), PRMV_FLOAT (0.05f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_LRU_HOT_RATIO, "lru_hot_ratio",
+	    PRM_FOR_SERVER | PRM_RELOADABLE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (0.4f), PRMV_FLOAT (0.4f),
+	    PRMV_FLOAT (0.90f), PRMV_FLOAT (0.05f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_AGG_HASH_SIZE, "max_agg_hash_size",
+	    PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */
+	    PRMV_BIGINT (128 * 1024 * 1024), PRMV_BIGINT (32 * 1024),	/* 128 MB */ /* 32 KB */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HF_MAX_BESTSPACE_ENTRIES, "max_bestspace_entries",
+	    PRM_FOR_SERVER | PRM_HIDDEN | PRM_USER_CHANGE | PRM_OBSOLETED,
+	    PRM_INTEGER,
+	    PRMV_INT (1000000), PRMV_INT (1000000),	/* 110 M */
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSS_MAX_CLIENTS, "max_clients",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (100), PRMV_INT (100),
+	    PRMV_INT (CSS_MAX_CLIENT_COUNT), PRMV_INT (10),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_CONNECT_BY_DFS_SIZE, "max_connect_by_dfs_size",
+	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (8 * 1024 * 1024), PRMV_BIGINT (8 * 1024 * 1024),	/* 8 MB */
+	    PRMV_BIGINT (128 * 1024 * 1024), PRMV_BIGINT (0),	/* 128 MB */
+	    NULL, NULL)
+#if defined (SERVER_MODE)
+SYSPRM_DEF (PRM_ID_CSS_MAX_CONNECTION_WORKER, "max_connection_worker",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (prm_default_max_connection_worker ()), PRMV_INT (prm_default_max_connection_worker ()),
+	    PRMV_INT ((int) cubthread::system_core_count ()), PRMV_INT (1),
+	    NULL, NULL)
+#else
+SYSPRM_DEF (PRM_ID_CSS_MAX_CONNECTION_WORKER, "max_connection_worker",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (2), PRMV_INT (2),	/* TODO: unused - the connection pool is server-only; to be removed */
+	    PRMV_NONE, PRMV_INT (1),
+	    NULL, NULL)
+#endif
+SYSPRM_DEF (PRM_ID_MAX_ENTRIES_IN_TEMP_FILE_CACHE, "max_entries_in_temp_file_cache",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (512), PRMV_INT (512),
+	    PRMV_NONE, PRMV_INT (10),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FILTER_PRED_MAX_CACHE_CLONES, "max_filter_pred_cache_clones",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (10), PRMV_INT (10),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_FILTER_PRED_MAX_CACHE_ENTRIES, "max_filter_pred_cache_entries",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_FLUSH_PAGES_PER_SECOND, "max_flush_pages_per_second",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (10000), PRMV_INT (10000),
+	    PRMV_INT (INT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_FLUSH_SIZE_PER_SECOND, "max_flush_size_per_second",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (10000), PRMV_INT (10000),
+	    PRMV_INT (INT_MAX), PRMV_INT (1),
+	    prm_size_to_io_pages, prm_io_pages_to_size)
+SYSPRM_DEF (PRM_ID_MAX_HASH_LIST_SCAN_SIZE, "max_hash_list_scan_size",
+	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (8 * 1024 * 1024), PRMV_BIGINT (8 * 1024 * 1024),	/* 8 MB */
+	    PRMV_BIGINT (128 * 1024 * 1024), PRMV_BIGINT (0),	/* 128 MB */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LK_MAX_SCANID_BIT, "max_index_scan_count",
+	    PRM_OBSOLETED,
+	    PRM_INTEGER,
+	    PRMV_INT (32), PRMV_INT (32),
+	    PRMV_INT (128), PRMV_INT (32),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_OUTER_CARD_OF_IDXJOIN, "max_outer_card_of_idxjoin",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN | PRM_DEPRECATED,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_PAGES_IN_TEMP_FILE_CACHE, "max_pages_in_temp_file_cache",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),	/* pages */
+	    PRMV_NONE, PRMV_INT (100),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_PARALLEL_WORKERS, "max_parallel_workers",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (100), PRMV_INT (100),
+	    PRMV_INT (1000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_XASL_CACHE_MAX_CLONES, "max_plan_cache_clones",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_INT (2000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_XASL_CACHE_MAX_ENTRIES, "max_plan_cache_entries",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_INT (10000), PRMV_NONE,
+	    NULL, NULL)
+/* The transaction table keeps this many indices for 2PC branches that are prepared and wait for their decision,
+ * on top of the max_clients connections. 0 takes 20 percent of max_clients (at least 1); see NUM_PREPARED_TRANS. */
+SYSPRM_DEF (PRM_ID_MAX_PREPARED_TRANSACTIONS, "max_prepared_transactions",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (CSS_MAX_CLIENT_COUNT), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LIST_MAX_QUERY_CACHE_ENTRIES, "max_query_cache_entries",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_QMGR_MAX_QUERY_PER_TRAN, "max_query_per_tran",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (100), PRMV_INT (INT_MAX),
+	    PRMV_INT (SHRT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MAX_RECURSION_SQL_DEPTH, "max_recursion_sql_depth",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (400), PRMV_INT (400),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#if defined (SERVER_MODE)
+SYSPRM_DEF (PRM_ID_MAX_REQUEST_CONCURRENCY, "max_request_concurrency",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT ((int) cubthread::system_core_count () * PRM_REQUEST_CONCURRENCY_PER_CORE),
+	    PRMV_INT ((int) cubthread::system_core_count () * PRM_REQUEST_CONCURRENCY_PER_CORE),
+	    PRMV_INT (CSS_MAX_CLIENT_COUNT), PRMV_INT ((int) cubthread::system_core_count ()),
+	    NULL, NULL)
+#else
+SYSPRM_DEF (PRM_ID_MAX_REQUEST_CONCURRENCY, "max_request_concurrency",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_NONE, PRMV_INT (1),
+	    NULL, NULL)
+#endif
+#if defined (SERVER_MODE)
+SYSPRM_DEF (PRM_ID_MAX_REQUEST_WORKER, "max_request_worker",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (CSS_MAX_CLIENT_COUNT), PRMV_INT (CSS_MAX_CLIENT_COUNT),
+	    PRMV_INT (CSS_MAX_CLIENT_COUNT), PRMV_INT ((int) cubthread::system_core_count ()),
+	    NULL, NULL)
+#else
+SYSPRM_DEF (PRM_ID_MAX_REQUEST_WORKER, "max_request_worker",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_NONE, PRMV_INT (1),
+	    NULL, NULL)
+#endif
+SYSPRM_DEF (PRM_ID_MAX_SUBQUERY_CACHE_SIZE, "max_subquery_cache_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */
+	    PRMV_BIGINT (16 * 1024 * 1024), PRMV_BIGINT (0),	/* 16 MB */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_MEDIA_FAILURE_SUPPORT, "media_failure_support",
+	    PRM_OBSOLETED,
+	    PRM_NO_TYPE,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MEMOIZE_MEMORY_LIMIT, "memoize_memory_limit",
+	    PRM_USER_CHANGE | PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_FOR_QRY_STRING | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (2 * 1024 * 1024), PRMV_BIGINT (2 * 1024 * 1024),	/* 2 MB */
+	    PRMV_NONE, PRMV_BIGINT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSS_MIN_CONNECTION_WORKER, "min_connection_worker",
+	    PRM_FOR_SERVER | PRM_OBSOLETED,
+	    PRM_INTEGER,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MNT_STATS_THRESHOLD, "monitor_stats_threshold",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST (NULL), PRMV_INT_LIST ((int *) int_list_initial),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MNT_WAITING_THREAD, "monitor_waiting_thread",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MULTI_RANGE_OPT_LIMIT, "multi_range_optimization_limit",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING,
+	    PRM_INTEGER,
+	    PRMV_INT (100), PRMV_INT (100),
+	    PRMV_INT (10000), PRMV_INT (0),	/* disabled */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MUTEX_BUSY_WAITING_CNT, "mutex_busy_waiting_cnt",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MVCC_REEVALUATE_AT_FORCE, "mvcc_reevaluate_at_force",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_MYSQL_TRIGGER_CORRELATION_NAMES, "mysql_trigger_correlation_names",
+	    PRM_FOR_CLIENT | PRM_TEST_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ENABLE_NEW_LFHASH, "new_lfhash",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* CBRD-28029: in the plan key, since the lexer reads it to take a string literal (csql_lexer.l): one SQL text
+ * gives other values under the other setting */
+SYSPRM_DEF (PRM_ID_NO_BACKSLASH_ESCAPES, "no_backslash_escapes",
+	    PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_NO_LOGGING, "no_logging",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_NUM_LRU_CHAINS, "num_LRU_chains",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),	/* system define */
+	    PRMV_INT (1000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_NUM_PRIVATE_CHAINS, "num_private_chains",
+	    PRM_FOR_SERVER | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_INT (CSS_MAX_CLIENT_COUNT + VACUUM_MAX_WORKER_COUNT), PRMV_INT (-1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_NUMERIC_EMPTY_STRING_AS_NULL, "numeric_empty_string_as_null",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_QRY_STRING | PRM_FORCE_SERVER | PRM_FOR_PL_CONTEXT | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ONLY_FULL_GROUP_BY, "only_full_group_by",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OOS_TRIGGER_THRESHOLD, "oos_trigger_threshold",
+	    PRM_FOR_SERVER,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (0), PRMV_BIGINT (0),
+	    PRMV_BIGINT (IO_MAX_PAGE_SIZE), PRMV_BIGINT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZATION_LEVEL, "optimization_level",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_ENABLE_AGGREGATE_OPTIMIZATION, "optimizer_enable_aggregate_optimization",
+	    PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_ENABLE_MERGE_JOIN, "optimizer_enable_merge_join",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_03, "optimizer_reserve_03",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_04, "optimizer_reserve_04",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_05, "optimizer_reserve_05",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_06, "optimizer_reserve_06",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_07, "optimizer_reserve_07",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_08, "optimizer_reserve_08",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_09, "optimizer_reserve_09",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_10, "optimizer_reserve_10",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_11, "optimizer_reserve_11",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_12, "optimizer_reserve_12",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_13, "optimizer_reserve_13",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_14, "optimizer_reserve_14",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_15, "optimizer_reserve_15",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_16, "optimizer_reserve_16",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_17, "optimizer_reserve_17",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_18, "optimizer_reserve_18",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_19, "optimizer_reserve_19",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OPTIMIZER_RESERVE_20, "optimizer_reserve_20",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ORACLE_COMPAT_NUMBER_BEHAVIOR, "oracle_compat_number_behavior",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_FOR_PL_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ORACLE_STYLE_EMPTY_STRING, "oracle_style_empty_string",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_QRY_STRING | PRM_FORCE_SERVER | PRM_FOR_PL_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ORACLE_STYLE_OUTERJOIN, "oracle_style_outerjoin",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PAGE_BG_FLUSH_INTERVAL, "page_flush_interval",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_TIME_UNIT | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_NONE, PRMV_INT (0),
+	    prm_equal_to_ori, prm_equal_to_ori)
+SYSPRM_DEF (PRM_ID_PAGE_BG_FLUSH_INTERVAL_MSECS, "page_flush_interval_in_msecs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PAGE_LATCH_TIMEOUT_IN_MSECS, "page_latch_timeout_in_msecs",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (300 * 1000), PRMV_INT (300 * 1000),
+	    PRMV_INT (3000 * 1000), PRMV_INT (0),
+	    NULL, NULL)
+#if !defined(NDEBUG)
+SYSPRM_DEF (PRM_ID_PB_DEBUG_PAGE_VALIDATION_LEVEL, "page_validation_level",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_KEYWORD,
+	    PRMV_INT (PGBUF_DEBUG_PAGE_VALIDATION_FETCH), PRMV_INT (PGBUF_DEBUG_NO_PAGE_VALIDATION),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#else
+SYSPRM_DEF (PRM_ID_PB_DEBUG_PAGE_VALIDATION_LEVEL, "page_validation_level",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_KEYWORD,
+	    PRMV_INT (PGBUF_DEBUG_NO_PAGE_VALIDATION), PRMV_INT (PGBUF_DEBUG_NO_PAGE_VALIDATION),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#endif
+SYSPRM_DEF (PRM_ID_PARALLEL_HASH_JOIN_PAGE_THRESHOLD, "parallel_hash_join_page_threshold",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (256), PRMV_INT (256),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PARALLEL_INDEX_BUILD_PAGE_THRESHOLD, "parallel_index_build_page_threshold",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (2048), PRMV_INT (2048),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PARALLEL_INDEX_SCAN_PAGE_THRESHOLD, "parallel_index_scan_page_threshold",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (32), PRMV_INT (32),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PARALLEL_MERGE_JOIN, "parallel_merge_join",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PARALLEL_SCAN_PAGE_THRESHOLD, "parallel_scan_page_threshold",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (256), PRMV_INT (256),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PARALLEL_SORT_PAGE_THRESHOLD, "parallel_sort_page_threshold",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (256), PRMV_INT (256),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PARALLELISM, "parallelism",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (4), PRMV_INT (4),
+	    PRMV_INT (PRM_MAX_PARALLELISM), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PERF_TEST_MODE, "perf_test_mode",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_MONITOR_LOCKS, "pgbuf_monitor_locks",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PIPES_AS_CONCAT, "pipes_as_concat",
+	    PRM_FOR_CLIENT | PRM_TEST_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PL_TRANSACTION_CONTROL, "pl_transaction_control",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* PRM_FOR_QRY_STRING: a session that turns this on plans a statement again by its bound values and compiles the
+ * cache entry again with that plan (do_replan_statement_with_bind_peek ()).  Without the parameter in the XASL
+ * cache key that entry was the one the sessions with the default setting share, and they went on with a plan made
+ * for another session's values (CBRD-28659).  Only a value other than the default is appended to the key, so the
+ * sessions that turn it on share their entries among themselves, as the statements with a BIND_SENSITIVE hint do. */
+SYSPRM_DEF (PRM_ID_PLAN_CACHE_BIND_SENSITIVITY, "plan_cache_bind_sensitivity",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* how long a client trusts the statistics it checked for a bind fingerprint (histogram_cl.cpp) */
+SYSPRM_DEF (PRM_ID_PLAN_CACHE_BIND_STATS_CHECK_INTERVAL, "plan_cache_bind_stats_check_interval",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (60), PRMV_INT (60),
+	    PRMV_INT (86400), PRMV_INT (0),	/* 0: check at every fingerprint */
+	    NULL, NULL)
+/* bind-value plan variants (CBRD-27490): how many distinct plans a query may learn for its
+ * bind values; 0 turns the feature off. The client-side compile chooses among them. */
+SYSPRM_DEF (PRM_ID_PLAN_CACHE_BIND_VARIANTS, "plan_cache_bind_variants",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (5), PRMV_INT (5),
+	    PRMV_INT (32), PRMV_INT (0),	/* BIND_VARIANT_MAX_COMPILES */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_XASL_CACHE_LOGGING, "plan_cache_logging",
+	    PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_XASL_CACHE_TIMEOUT, "plan_cache_timeout",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),	/* infinity */
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* CBRD-27583: in the plan key, since a bind type signature's plan holds the PLUS concat-or-add choice */
+SYSPRM_DEF (PRM_ID_PLUS_AS_CONCAT, "plus_as_concat",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_TEST_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LOG_POSTPONE_CACHE_SIZE, "postpone_cache_size",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (512), PRMV_INT (512),
+	    PRMV_INT (4096), PRMV_INT (4),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_POSTPONE_DEBUG, "postpone_debug",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_UNIQUE_ERROR_KEY_VALUE, "print_key_value_on_unique_error",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN | PRM_DEPRECATED,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_OBJECT_PRINT_FORMAT_OID, "print_object_as_oid",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PTHREAD_SCOPE_PROCESS, "pthread_scope_process",	/* AIX only */
+	    PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_QO_DUMP, "qo_dump",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LIST_QUERY_CACHE_MODE, "query_cache_mode",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (2), PRMV_INT (2),
+	    PRMV_INT (2), PRMV_INT (2),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LIST_MAX_QUERY_CACHE_PAGES, "query_cache_size_in_pages",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+/* For query profile. Internal use only. */
+SYSPRM_DEF (PRM_ID_QUERY_TRACE, "query_trace",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_QUERY_TRACE_FORMAT, "query_trace_format",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_KEYWORD,
+	    PRMV_INT (QUERY_TRACE_TEXT), PRMV_INT (QUERY_TRACE_TEXT),
+	    PRMV_INT (QUERY_TRACE_JSON), PRMV_INT (QUERY_TRACE_TEXT),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_READ_ONLY_MODE, "read_only",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_RECOVERY_PROGRESS_LOGGING_INTERVAL, "recovery_progress_logging_interval",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (3600), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_RECOVERY_REDO_JOB_PERIOD_IN_SECS, "recovery_redo_job_period_in_secs",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_INT (INT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_RECOVERY_REDO_MINIMUM_JOB_COUNT, "recovery_redo_minimum_job_count",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (100), PRMV_INT (100),
+	    PRMV_INT (INT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSS_RECV_BUDGET_PER_CONNECTION, "recv_budget_per_connection",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (16 * 1024), PRMV_INT (16 * 1024),	/* 16KB */
+	    PRMV_INT (1 * 1024 * 1024 * 1024), PRMV_INT (0),	/* 1GB */ /* no limit */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_REGEXP_ENGINE, "regexp_engine",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_KEYWORD,
+	    PRMV_INT (cubregex::engine_type::LIB_RE2), PRMV_INT (cubregex::engine_type::LIB_RE2),
+	    PRMV_INT (cubregex::engine_type::LIB_RE2), PRMV_INT (cubregex::engine_type::LIB_CPPSTD),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_REMOVE_LOG_ARCHIVES_INTERVAL, "remove_log_archive_interval_in_secs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_REPLICATION_MODE, "replication",
+	    PRM_OBSOLETED,
+	    PRM_NO_TYPE,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_REQUIRE_LIKE_ESCAPE_CHARACTER, "require_like_escape_character",
+	    PRM_FOR_CLIENT | PRM_TEST_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_RESET_TR_PARSER, "reset_tr_parser_interval",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (10), PRMV_INT (10),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_RETURN_NULL_ON_FUNCTION_ERRORS, "return_null_on_function_errors",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING |
+	    PRM_FOR_HA_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_LK_ROLLBACK_ON_LOCK_ESCALATION, "rollback_on_lock_escalation",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* row snapshot (CBRD-27478): the most rows the optimizer reads from a table for the constant
+ * filters of a node joined by an equality while it plans -- a filter that selects more keeps
+ * the histogram estimate; 0, the default, reads only for a statement hinted ROW_SNAPSHOT. In
+ * the query string of a SELECT because it changes plans; the cache key of a server-side UPDATE /
+ * DELETE carries the ROW_SNAPSHOT / NO_ROW_SNAPSHOT hints but not this parameter, as for every
+ * PRM_FOR_QRY_STRING parameter. */
+SYSPRM_DEF (PRM_ID_ROW_SNAPSHOT_MAX_ROWS, "row_snapshot_max_rows",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_QRY_STRING,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (10000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSS_SEND_BUDGET_PER_CONNECTION, "send_budget_per_connection",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (32 * 1024), PRMV_INT (32 * 1024),	/* 32KB */
+	    PRMV_INT (1 * 1024 * 1024 * 1024), PRMV_INT (0),	/* 1GB */ /* no limit */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_CSS_SEND_QUEUE_ROOM_WAIT_MSECS, "send_queue_room_wait_msecs",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),	/* 1 s: normal waits under a starved drain measured 0.6-10.8 ms */
+	    /* connection_timeout's default: the waiter may hold a heap page latch, so it should not outwait a
+	     * stalled peer */
+	    /* 0: close the connection at once, without waiting */
+	    PRMV_INT (5000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SERVER_TIMEZONE, "server_timezone",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR (NULL),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SERVICE_SERVER_LIST, "service::server",
+	    PRM_FOR_SERVER,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SERVICE_SERVICE_LIST, "service::service",
+	    PRM_FOR_SERVER,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SESSION_STATE_TIMEOUT, "session_state_timeout",
+	    PRM_FOR_SERVER | PRM_TEST_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (60 * 60 * 6), PRMV_INT (60 * 60 * 6),	/* 6 hours */
+	    PRMV_INT (60 * 60 * 24 * 365), PRMV_INT (60),	/* 1 nonleap year */ /* 1 minute */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SHUTDOWN_WAIT_TIME_IN_SECS, "shutdown_wait_time_in_secs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (600), PRMV_INT (600),
+	    PRMV_NONE, PRMV_INT (60),
+	    NULL, NULL)
+#if defined (ENABLE_UNUSED_FUNCTION)
+SYSPRM_DEF (PRM_ID_SINGLE_BYTE_COMPARE, "single_byte_compare",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+#endif
+SYSPRM_DEF (PRM_ID_SR_NBUFFERS, "sort_buffer_pages",
+	    PRM_FOR_SERVER | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (128), PRMV_INT (128),
+	    PRMV_NONE, PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SORT_BUFFER_SIZE, "sort_buffer_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (128), PRMV_INT (128),
+	    PRMV_NONE, PRMV_INT (1),
+	    prm_size_to_io_pages, prm_io_pages_to_size)
+SYSPRM_DEF (PRM_ID_SORT_LIMIT_MAX_COUNT, "sort_limit_max_count",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION | PRM_FOR_QRY_STRING,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),	/* disabled */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SQL_TRACE_EXECUTION_PLAN, "sql_trace_execution_plan",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (2), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SQL_TRACE_IOREADS, "sql_trace_ioread_pages",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SQL_TRACE_SLOW, "sql_trace_slow",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_TIME_UNIT | PRM_DIFFER_UNIT,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_INT (1000 * 60 * 60 * 24), PRMV_INT (-1),	/* 24 hours */
+	    prm_equal_to_ori, prm_equal_to_ori)
+SYSPRM_DEF (PRM_ID_SQL_TRACE_SLOW_MSECS, "sql_trace_slow_msecs",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_DEPRECATED,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_INT (1000 * 60 * 60 * 24), PRMV_INT (-1),	/* 24 hours */
+	    NULL, NULL)
+/* Hidden parameter for QA only */
+SYSPRM_DEF (PRM_ID_STATDUMP_FORCE_ADD_INT_MAX, "statdump_force_add_int_max",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STATISTICS_SAMPLE_PAGES, "statistics_sample_pages",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (10000), PRMV_INT (10000),
+	    PRMV_INT (10000000), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STATISTICS_SAMPLING_THRESHOLD_PAGES, "statistics_sampling_threshold_pages",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STATS_ON, "stats_on",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_ER_STOP_ON_ERROR, "stop_on_error",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (0), PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STORED_PROCEDURE, "stored_procedure",
+	    PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_RELOADABLE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STORED_PROCEDURE_DEBUG, "stored_procedure_debug",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STORED_PROCEDURE_DUMP_ICODE, "stored_procedure_dump_icode",
+	    PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_FOR_PL_CONTEXT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STORED_PROCEDURE_PORT, "stored_procedure_port",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (65535), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STORED_PROCEDURE_RETURN_NUMERIC_SIZE, "stored_procedure_return_numeric_size",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN | PRM_DEPRECATED,
+	    PRM_INTEGER_LIST,
+	    PRMV_INT_LIST ((int *) prm_stored_procedure_return_numeric_size_default_arr), PRMV_INT_LIST (NULL),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STORED_PROCEDURE_UDS, "stored_procedure_uds",
+	    PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STORED_PROCEDURE_JVM_OPTIONS, "stored_procedure_vm_options",
+	    PRM_FOR_SERVER,
+	    PRM_STRING,
+	    PRMV_STR ((char *) ""), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_STRING_MAX_SIZE_BYTES, "string_max_size_bytes",
+	    PRM_USER_CHANGE | PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FOR_SESSION | PRM_SIZE_UNIT | PRM_FOR_HA_CONTEXT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT (1024 * 1024), PRMV_BIGINT (1024 * 1024),
+	    PRMV_BIGINT (32 * 1024 * 1024), PRMV_BIGINT (64),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SUPPLEMENTAL_LOG, "supplemental_log",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_FORCE_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (2), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_SUPPRESS_FSYNC, "suppress_fsync",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_INT (100), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_PB_SYNC_ON_FLUSH_SIZE, "sync_on_flush_size",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_SIZE_UNIT | PRM_DIFFER_UNIT | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (200), PRMV_INT (200),
+	    PRMV_INT (INT_MAX), PRMV_INT (1),
+	    prm_size_to_io_pages, prm_io_pages_to_size)
+SYSPRM_DEF (PRM_ID_PB_SYNC_ON_NFLUSH, "sync_on_nflush",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED | PRM_RELOADABLE,
+	    PRM_INTEGER,
+	    PRMV_INT (200), PRMV_INT (200),
+	    PRMV_INT (INT_MAX), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE, "tcp_keepalive",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* retry count */
+SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE_COUNT, "tcp_keepalive_count",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (3), PRMV_INT (3),
+	    PRMV_INT (32), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE_IDLE, "tcp_keepalive_idle",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (300), PRMV_INT (300),	/* 5 min */
+	    PRMV_INT (60 * 60 * 24 * 365), PRMV_INT (60),	/* 1 year */ /* 1 min */
+	    NULL, NULL)
+/* probe interval */
+SYSPRM_DEF (PRM_ID_TCP_KEEPALIVE_INTERVAL, "tcp_keepalive_interval",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (300), PRMV_INT (300),	/* 5 min */
+	    PRMV_INT (60 * 60 * 24 * 365), PRMV_INT (60),	/* 1 year */ /* 1 min */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TCP_NODELAY, "tcp_nodelay",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TCP_RCVBUF_SIZE, "tcp_rcvbuf_size",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TCP_SNDBUF_SIZE, "tcp_sndbuf_size",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TDE_DEFAULT_ALGORITHM, "tde_default_algorithm",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER,
+	    PRM_KEYWORD,
+	    PRMV_INT (TDE_ALGORITHM_AES), PRMV_INT (TDE_ALGORITHM_AES),
+	    PRMV_INT (TDE_ALGORITHM_ARIA), PRMV_INT (TDE_ALGORITHM_NONE),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TDE_KEYS_FILE_PATH, "tde_keys_file_path",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_BOSR_MAXTMP_PAGES, "temp_file_max_size_in_pages",	/* todo: change me */
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (INT_MIN),	/* Infinite */
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TEMP_MEM_BUFFER_PAGES, "temp_file_memory_size_in_pages",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (4), PRMV_INT (4),
+	    PRMV_INT (20), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IO_TEMP_VOLUME_PATH, "temp_volume_path",
+	    PRM_FOR_SERVER,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TEST_MODE, "test_mode",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_THREAD_CONNECTION_POOLING, "thread_connection_pooling",
+	    PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_THREAD_CONNECTION_TIMEOUT_SECONDS, "thread_connection_timeout_seconds",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (300), PRMV_INT (300),
+	    PRMV_INT (60 * 60), PRMV_INT (-1),	/* one hour */ /* infinite */
+	    NULL, NULL)
+/* Deprecated, kept for compatibility. */
+SYSPRM_DEF (PRM_ID_THREAD_CORE_COUNT, "thread_core_count",
+	    PRM_FOR_SERVER | PRM_DEPRECATED | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (1), PRMV_INT (1),
+	    PRMV_NONE, PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_THREAD_LOGGING_FLAG, "thread_logging_flag",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (0), PRMV_INT (0),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_THREAD_STACKSIZE, "thread_stacksize",
+	    PRM_FOR_SERVER | PRM_SIZE_UNIT,
+	    PRM_BIGINT,
+	    PRMV_BIGINT ((1024 * 1024)), PRMV_BIGINT ((1024 * 1024)),
+	    PRMV_BIGINT (INT_MAX), PRMV_BIGINT (64 * 1024),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_THREAD_WORKER_POOLING, "thread_worker_pooling",
+	    PRM_FOR_SERVER,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_THREAD_WORKER_TIMEOUT_SECONDS, "thread_worker_timeout_seconds",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (300), PRMV_INT (300),
+	    PRMV_INT (60 * 60), PRMV_INT (-1),	/* one hour */ /* infinite */
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TIMEZONE, "timezone",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FOR_SESSION | PRM_USER_CHANGE | PRM_FOR_QRY_STRING |
+	    PRM_FOR_HA_CONTEXT | PRM_FOR_PL_CONTEXT,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR (NULL),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TRACK_REQUESTS, "track_client_requests",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_TZ_LEAP_SECOND_SUPPORT, "tz_leap_second_support",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_FORCE_SERVER | PRM_TEST_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_HF_UNFILL_FACTOR, "unfill_factor",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_FLOAT,
+	    PRMV_FLOAT (0.10f), PRMV_FLOAT (0.10f),
+	    PRMV_FLOAT (0.3f), PRMV_FLOAT (0.0f),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_UNICODE_INPUT_NORMALIZATION, "unicode_input_normalization",
+	    PRM_FOR_CLIENT | PRM_TEST_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_UNICODE_OUTPUT_NORMALIZATION, "unicode_output_normalization",
+	    PRM_FOR_CLIENT | PRM_TEST_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_UNLOADDB_IGNORE_ERROR, "unload_ignore_error",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_UNLOADDB_LOCK_TIMEOUT, "unload_lock_timeout",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_INTEGER,
+	    PRMV_INT (-1), PRMV_INT (-1),
+	    PRMV_NONE, PRMV_INT (-1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_UPDATE_STATISTICS_UPDATE_HISTOGRAM, "update_statistics_update_histogram",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_UPDATE_USE_ATTRIBUTE_REFERENCES, "update_use_attribute_references",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_FOR_SESSION,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_USE_BTREE_FENCE_KEY, "use_btree_fence_key",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_USE_ORDERBY_SORT_LIMIT, "use_orderby_sort_limit",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (true), PRMV_BOOL (true),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+/* not deleted for compatibility. */
+SYSPRM_DEF (PRM_ID_USE_STAT_ESTIMATION, "use_stat_estimation",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE | PRM_DEPRECATED,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_USE_SYSTEM_MALLOC, "use_system_malloc",
+	    PRM_FOR_CLIENT | PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_USE_USER_HOSTS, "use_user_hosts",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_DISABLE_VACUUM, "vacuum_disable",
+	    PRM_FOR_SERVER | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_VACUUM_LOG_BLOCK_PAGES, "vacuum_log_block_pages",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (VACUUM_LOG_BLOCK_PAGES_DEFAULT), PRMV_INT (VACUUM_LOG_BLOCK_PAGES_DEFAULT),
+	    PRMV_INT (1024), PRMV_INT (4),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_VACUUM_MASTER_WAKEUP_INTERVAL, "vacuum_master_interval_in_msecs",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_INTEGER,
+	    PRMV_INT (10), PRMV_INT (10),
+	    PRMV_NONE, PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_VACUUM_OVFP_CHECK_DURATION, "vacuum_ovfp_check_duration",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (45000), PRMV_INT (45000),
+	    PRMV_INT (600000), PRMV_INT (1),	/* 1 min */
+	    prm_msec_to_sec, prm_sec_to_msec)
+SYSPRM_DEF (PRM_ID_VACUUM_OVFP_CHECK_THRESHOLD, "vacuum_ovfp_check_threshold",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (1000), PRMV_INT (1000),
+	    PRMV_INT (INT_MAX), PRMV_INT (2),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_VACUUM_PREFETCH_LOG_BUFFER_SIZE, "vacuum_prefetch_log_buffer_size",
+	    PRM_FOR_SERVER | PRM_OBSOLETED,
+	    PRM_INTEGER,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    prm_size_to_log_pages, prm_log_pages_to_size)
+SYSPRM_DEF (PRM_ID_VACUUM_PREFETCH_LOG_MODE, "vacuum_prefetch_log_mode",
+	    PRM_FOR_SERVER | PRM_OBSOLETED,
+	    PRM_INTEGER,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_VACUUM_PREFETCH_LOG_NBUFFERS, "vacuum_prefetch_log_pages",
+	    PRM_FOR_SERVER | PRM_OBSOLETED,
+	    PRM_INTEGER,
+	    PRMV_NONE, PRMV_NONE,
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_VACUUM_WORKER_COUNT, "vacuum_worker_count",
+	    PRM_FOR_SERVER,
+	    PRM_INTEGER,
+	    PRMV_INT (10), PRMV_INT (10),
+	    PRMV_INT (VACUUM_MAX_WORKER_COUNT), PRMV_INT (1),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_IO_VOLUME_EXT_PATH, "volume_extension_path",
+	    PRM_FOR_SERVER | PRM_USER_CHANGE,
+	    PRM_STRING,
+	    PRMV_STR (NULL), PRMV_STR ((char *) ""),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_WS_MEMORY_REPORT, "workspace_memory_report",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_XASL_CACHE_TIME_THRESHOLD_IN_MINUTES, "xasl_cache_time_threshold_in_minutes",
+	    PRM_FOR_SERVER | PRM_FOR_CLIENT,
+	    PRM_INTEGER,
+	    PRMV_INT (360), PRMV_INT (360),
+	    PRMV_INT (INT_MAX), PRMV_INT (0),
+	    NULL, NULL)
+SYSPRM_DEF (PRM_ID_XASL_DEBUG_DUMP, "xasl_debug_dump",
+	    PRM_FOR_CLIENT | PRM_USER_CHANGE | PRM_HIDDEN,
+	    PRM_BOOLEAN,
+	    PRMV_BOOL (false), PRMV_BOOL (false),
+	    PRMV_NONE, PRMV_NONE,
+	    NULL, NULL)
