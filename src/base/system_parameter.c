@@ -6740,7 +6740,8 @@ sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE dat
       break;
 
     default:
-      break;
+      /* a value of a type this side does not know cannot be skipped */
+      return NULL;
     }
 
   return ptr;
@@ -6906,6 +6907,7 @@ sysprm_pack_assign_values (char *ptr, const SYSPRM_ASSIGN_VALUE * assign_values)
   for (count = 0; assign_values != NULL; assign_values = assign_values->next, count++)
     {
       ptr = or_pack_string (ptr, PRM_NAME (assign_values->prm_id));
+      ptr = or_pack_int (ptr, GET_PRM (assign_values->prm_id)->datatype);
       ptr = sysprm_pack_sysprm_value (ptr, assign_values->value, GET_PRM (assign_values->prm_id)->datatype);
     }
 
@@ -6931,6 +6933,7 @@ sysprm_packed_assign_values_length (const SYSPRM_ASSIGN_VALUE * assign_values, i
   for (; assign_values != NULL; assign_values = assign_values->next)
     {
       size += or_packed_string_length (PRM_NAME (assign_values->prm_id), NULL);	/* name */
+      size += OR_INT_SIZE;	/* datatype */
       size +=
 	sysprm_packed_sysprm_value_length (assign_values->value, GET_PRM (assign_values->prm_id)->datatype,
 					   size + offset);
@@ -6954,7 +6957,7 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
   SYSPRM_ASSIGN_VALUE *assign_values = NULL, *last_assign_val = NULL;
   SYSPRM_ASSIGN_VALUE *assign_val = NULL;
   char *name = NULL;
-  int i = 0, count = 0;
+  int i = 0, count = 0, datatype;
 
   assert (assign_values_ptr != NULL);
   *assign_values_ptr = NULL;
@@ -6982,20 +6985,23 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
 	}
 
       ptr = or_unpack_string_nocopy (ptr, &name);
-      assign_val->prm_id = (name != NULL) ? sysprm_find_id (name) : PRM_ID_COUNT;
-      if (assign_val->prm_id == PRM_ID_COUNT)
-	{
-	  /* the peer named a parameter this side does not have */
-	  free_and_init (assign_val);
-	  goto error;
-	}
-
-      ptr = sysprm_unpack_sysprm_value (ptr, &assign_val->value, GET_PRM (assign_val->prm_id)->datatype);
+      ptr = or_unpack_int (ptr, &datatype);
+      ptr = sysprm_unpack_sysprm_value (ptr, &assign_val->value, (SYSPRM_DATATYPE) datatype);
       if (ptr == NULL)
 	{
 	  free_and_init (assign_val);
 	  goto error;
 	}
+
+      assign_val->prm_id = (name != NULL) ? sysprm_find_id (name) : PRM_ID_COUNT;
+      if (assign_val->prm_id == PRM_ID_COUNT || GET_PRM (assign_val->prm_id)->datatype != datatype)
+	{
+	  /* not a parameter of this side */
+	  sysprm_clear_sysprm_value (&assign_val->value, (SYSPRM_DATATYPE) datatype);
+	  free_and_init (assign_val);
+	  continue;
+	}
+
       assign_val->next = NULL;
       if (assign_values != NULL)
 	{

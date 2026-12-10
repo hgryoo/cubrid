@@ -146,39 +146,37 @@ TEST_CASE ("a parameter that cannot be changed on-line is refused", "[sysprm]")
   REQUIRE (check_one (PRM_ID_PB_NBUFFERS, int_value (1024), &need_dba) == PRM_ERR_CANNOT_CHANGE);
 }
 
-TEST_CASE ("a request with a parameter id out of the table is not unpacked", "[sysprm]")
+TEST_CASE ("a request that names a parameter this side does not have is skipped", "[sysprm]")
 {
-  alignas (MAX_ALIGNMENT) char buf[OR_INT_SIZE * 4];
+  alignas (MAX_ALIGNMENT) char buf[256];
   SYSPRM_ASSIGN_VALUE *unpacked = NULL;
   char *ptr = buf;
 
-  ptr = or_pack_int (ptr, 1);			/* count */
-  ptr = or_pack_int (ptr, PRM_LAST_ID + 1);	/* prm_id */
-  ptr = or_pack_int (ptr, 0);			/* value */
-
-  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked) == NULL);
-  REQUIRE (unpacked == NULL);
-
-  ptr = buf;
+  ptr = or_pack_int (ptr, 2);				/* count */
+  ptr = or_pack_string (ptr, "no_such_parameter");	/* name */
+  ptr = or_pack_int (ptr, PRM_INTEGER);		/* datatype */
+  ptr = or_pack_int (ptr, 0);				/* value */
+  ptr = or_pack_string (ptr, "lock_timeout");		/* a known name with another datatype */
+  ptr = or_pack_int (ptr, PRM_BOOLEAN);
   ptr = or_pack_int (ptr, 1);
-  ptr = or_pack_int (ptr, -1);
-  ptr = or_pack_int (ptr, 0);
 
-  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked) == NULL);
+  REQUIRE (sysprm_unpack_assign_values (buf, &unpacked) != NULL);
   REQUIRE (unpacked == NULL);
 }
 
 TEST_CASE ("an integer list longer than the parser allows is not unpacked", "[sysprm]")
 {
   /* call_stack_dump_activation_list is an integer list; a client parser keeps at most 1023 values */
-  std::vector<int> ints (3 + 1024 + 8);
+  const char *name = "call_stack_dump_activation_list";
+  std::vector<int> ints (3 + 1024 + 64);
   char *buf = PTR_ALIGN ((char *) ints.data (), MAX_ALIGNMENT);
   SYSPRM_ASSIGN_VALUE *unpacked = NULL;
   char *ptr = buf;
 
-  ptr = or_pack_int (ptr, 1);					/* count */
-  ptr = or_pack_int (ptr, PRM_ID_CALL_STACK_DUMP_ACTIVATION);	/* prm_id */
-  ptr = or_pack_int (ptr, 1024);				/* list count */
+  ptr = or_pack_int (ptr, 1);		/* count */
+  ptr = or_pack_string (ptr, name);	/* name */
+  ptr = or_pack_int (ptr, PRM_INTEGER_LIST);	/* datatype */
+  ptr = or_pack_int (ptr, 1024);	/* list count */
   for (int i = 0; i < 1024; i++)
     {
       ptr = or_pack_int (ptr, -1);
@@ -190,10 +188,12 @@ TEST_CASE ("an integer list longer than the parser allows is not unpacked", "[sy
   /* 1023 values are unpacked */
   ptr = buf;
   ptr = or_pack_int (ptr, 1);
-  ptr = or_pack_int (ptr, PRM_ID_CALL_STACK_DUMP_ACTIVATION);
+  ptr = or_pack_string (ptr, name);
+  ptr = or_pack_int (ptr, PRM_INTEGER_LIST);
   ptr = or_pack_int (ptr, 1023);
 
   REQUIRE (sysprm_unpack_assign_values (buf, &unpacked) != NULL);
   REQUIRE (unpacked != NULL);
+  REQUIRE (unpacked->prm_id == PRM_ID_CALL_STACK_DUMP_ACTIVATION);
   sysprm_free_assign_values (&unpacked);
 }
