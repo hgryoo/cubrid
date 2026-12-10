@@ -413,40 +413,33 @@ static const int prm_Def_size = (int) (DIM (prm_Def));
 static int num_session_parameters = 0;
 #define NUM_SESSION_PRM num_session_parameters
 
-static const int *PARAM_VALUE_SHARE[] = {
-  /*  This mapping table is intended to list other system parameters that need to share the same value 
-   * when a specific system parameter is modified.
-   * Rules:
-   * 1) The first column of each row represents the number of columns in that row, excluding itself.
-   * 2) Except for the last row, each row must contain at least 3 columns (i.e., the count and at least two PARAM_IDs).
-   * 3) All columns in a row, except the first one, must be sorted in ascending order.
-   * 4) The columns from the second onward in each row contain PARAM_ID values.
-   * 5) The PARAM_IDs in each row must be consecutive. If they are not, adjust the PARAM_ID enum order and the definition order in prm_Def.
-   * 6) The last row must be NULL.   
-   *
-   * For the logic behind these rules, refer to the sysprm_check_id_order() function.
-   */
-  // (int[]){n, V1, V2, ..., Vn},
-  (int[]) {2, PRM_ID_SR_NBUFFERS, PRM_ID_SORT_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_PB_NBUFFERS, PRM_ID_PAGE_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_BT_OID_NBUFFERS, PRM_ID_BT_OID_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_LK_TIMEOUT_SECS, PRM_ID_LK_TIMEOUT},
-  (int[]) {2, PRM_ID_LOG_NBUFFERS, PRM_ID_LOG_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_LOG_CHECKPOINT_NPAGES, PRM_ID_LOG_CHECKPOINT_SIZE},
-  (int[]) {2, PRM_ID_LOG_CHECKPOINT_INTERVAL_SECS, PRM_ID_LOG_CHECKPOINT_INTERVAL},
-  (int[]) {2, PRM_ID_INDEX_SCAN_KEY_BUFFER_PAGES, PRM_ID_INDEX_SCAN_KEY_BUFFER_SIZE},
-  (int[]) {2, PRM_ID_PAGE_BG_FLUSH_INTERVAL_MSECS, PRM_ID_PAGE_BG_FLUSH_INTERVAL},
-  (int[]) {2, PRM_ID_MAX_FLUSH_PAGES_PER_SECOND, PRM_ID_MAX_FLUSH_SIZE_PER_SECOND},
-  (int[]) {2, PRM_ID_PB_SYNC_ON_NFLUSH, PRM_ID_PB_SYNC_ON_FLUSH_SIZE},
-  (int[]) {2, PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS, PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL},
-  (int[]) {2, PRM_ID_SQL_TRACE_SLOW_MSECS, PRM_ID_SQL_TRACE_SLOW},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE, PRM_ID_STORED_PROCEDURE},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_PORT, PRM_ID_STORED_PROCEDURE_PORT},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_JVM_OPTIONS, PRM_ID_STORED_PROCEDURE_JVM_OPTIONS},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_DEBUG, PRM_ID_STORED_PROCEDURE_DEBUG},
-  (int[]) {2, PRM_ID_JAVA_STORED_PROCEDURE_UDS, PRM_ID_STORED_PROCEDURE_UDS},
-  NULL,				/* end of array */
+/* *INDENT-OFF* */
+/* two names of one setting, the old one and the one that replaced it: setting either sets both */
+static const struct
+{
+  PARAM_ID old_id;
+  PARAM_ID new_id;
+} prm_Same_value_pairs[] = {
+  {PRM_ID_SR_NBUFFERS, PRM_ID_SORT_BUFFER_SIZE},
+  {PRM_ID_PB_NBUFFERS, PRM_ID_PAGE_BUFFER_SIZE},
+  {PRM_ID_BT_OID_NBUFFERS, PRM_ID_BT_OID_BUFFER_SIZE},
+  {PRM_ID_LK_TIMEOUT_SECS, PRM_ID_LK_TIMEOUT},
+  {PRM_ID_LOG_NBUFFERS, PRM_ID_LOG_BUFFER_SIZE},
+  {PRM_ID_LOG_CHECKPOINT_NPAGES, PRM_ID_LOG_CHECKPOINT_SIZE},
+  {PRM_ID_LOG_CHECKPOINT_INTERVAL_SECS, PRM_ID_LOG_CHECKPOINT_INTERVAL},
+  {PRM_ID_INDEX_SCAN_KEY_BUFFER_PAGES, PRM_ID_INDEX_SCAN_KEY_BUFFER_SIZE},
+  {PRM_ID_PAGE_BG_FLUSH_INTERVAL_MSECS, PRM_ID_PAGE_BG_FLUSH_INTERVAL},
+  {PRM_ID_MAX_FLUSH_PAGES_PER_SECOND, PRM_ID_MAX_FLUSH_SIZE_PER_SECOND},
+  {PRM_ID_PB_SYNC_ON_NFLUSH, PRM_ID_PB_SYNC_ON_FLUSH_SIZE},
+  {PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL_IN_MSECS, PRM_ID_HA_APPLYLOGDB_MAX_COMMIT_INTERVAL},
+  {PRM_ID_SQL_TRACE_SLOW_MSECS, PRM_ID_SQL_TRACE_SLOW},
+  {PRM_ID_JAVA_STORED_PROCEDURE, PRM_ID_STORED_PROCEDURE},
+  {PRM_ID_JAVA_STORED_PROCEDURE_PORT, PRM_ID_STORED_PROCEDURE_PORT},
+  {PRM_ID_JAVA_STORED_PROCEDURE_JVM_OPTIONS, PRM_ID_STORED_PROCEDURE_JVM_OPTIONS},
+  {PRM_ID_JAVA_STORED_PROCEDURE_DEBUG, PRM_ID_STORED_PROCEDURE_DEBUG},
+  {PRM_ID_JAVA_STORED_PROCEDURE_UDS, PRM_ID_STORED_PROCEDURE_UDS},
 };
+/* *INDENT-ON* */
 
 
 #if defined (CS_MODE)
@@ -772,6 +765,7 @@ static int prm_print (const SYSPRM_PARAM * prm, char *buf, size_t len, PRM_PRINT
 static int sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool reload,
 					  const int load_flags);
 static void prm_check_environment (void);
+static void prm_set_from_environment (SYSPRM_PARAM * prm);
 #if defined(_ENABLE_SYSTEM_PARAMS_CHECK_)
 static int prm_check_parameters (void);
 #endif
@@ -825,7 +819,7 @@ static char *sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM
 
 static bool prm_set_default_internal (SYSPRM_PARAM * prm);
 static int sysprm_set_value_internal (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool duplicate);
-static const int *sysprm_find_shared_system_parameter (SYSPRM_PARAM * prm);
+static SYSPRM_PARAM *sysprm_find_shared_system_parameter (const SYSPRM_PARAM * prm);
 static void sysprm_release_replaced_value (void *value);
 static void sysprm_free_replaced_values (void);
 
@@ -1068,50 +1062,6 @@ sysprm_set_er_log_file (const char *db_name)
     }
 }
 
-#ifndef NDEBUG
-static void
-sysprm_check_id_order ()
-{
-  static bool is_initialized =[](){
-    int i, k;
-    const int *ptr;
-    assert (GET_PRM (0)->id == PRM_FIRST_ID);
-    for (i = 1; i < MAX_SYSTEM_PARAMS; i++)
-      {
-	assert (GET_PRM (i - 1)->id == ((GET_PRM (i)->id) - 1));
-	assert (GET_PRM (i)->id == (PARAM_ID) i);
-      }
-
-    for (i = 0; PARAM_VALUE_SHARE[i] != NULL; i++)
-      {
-	ptr = PARAM_VALUE_SHARE[i];
-	assert (ptr[0] >= 2);
-	for (k = 1; k < ptr[0]; k++)
-	  {
-	    assert (ptr[k] < ptr[k + 1]);
-	  }
-
-	if (i > 0)
-	  {
-	    assert (ptr[1] > PARAM_VALUE_SHARE[i - 1][1]);
-	  }
-      }
-
-    return true;
-  }
-  ();
-
-  assert (is_initialized == true);
-  /* Notice:
-   * This ensures the variable is not optimized away, even though it does not change the functional logic of the code
-   * Please do not delete the following two lines.
-   */
-  (void) is_initialized;	// Dummy Reference  
-  *(volatile bool *) &is_initialized;
-}
-#endif
-
-
 #if defined (CS_MODE)
 void
 sysprm_load_session_parameters ()
@@ -1169,10 +1119,6 @@ sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool 
   struct stat stat_buf;
   int r = NO_ERROR;
   char *s;
-
-#ifndef NDEBUG
-  sysprm_check_id_order ();
-#endif
 
   if (reload)
     {
@@ -2419,31 +2365,41 @@ prm_check_parameters (void)
  * prm_check_environment -
  *   return: none
  */
+/* *INDENT-OFF* */
 static void
 prm_check_environment (void)
 {
-  int i;
-  char buf[PRM_DEFAULT_BUFFER_SIZE];
-
-  for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
+  for (int i = 0; i < MAX_SYSTEM_PARAMS; i++)
     {
-      SYSPRM_PARAM *prm;
-      const char *str;
+      prm_set_from_environment (GET_PRM (i));
+    }
 
-      prm = GET_PRM (i);
-      strncpy (buf, prm->name, sizeof (buf) - 1);
-      buf[sizeof (buf) - 1] = '\0';
-      ustr_upper (buf);
+  /* the new name of a setting wins over its old name when both are set */
+  for (const auto &pair : prm_Same_value_pairs)
+    {
+      prm_set_from_environment (GET_PRM (pair.new_id));
+    }
+}
+/* *INDENT-ON* */
 
-      str = envvar_get (buf);
-      if (str && str[0])
+static void
+prm_set_from_environment (SYSPRM_PARAM * prm)
+{
+  char buf[PRM_DEFAULT_BUFFER_SIZE];
+  const char *str;
+
+  strncpy (buf, prm->name, sizeof (buf) - 1);
+  buf[sizeof (buf) - 1] = '\0';
+  ustr_upper (buf);
+
+  str = envvar_get (buf);
+  if (str && str[0])
+    {
+      int error;
+      error = prm_set (prm, str, true);
+      if (error != 0)
 	{
-	  int error;
-	  error = prm_set (prm, str, true);
-	  if (error != 0)
-	    {
-	      prm_report_bad_entry (prm->name, -1, error, buf);
-	    }
+	  prm_report_bad_entry (prm->name, -1, error, buf);
 	}
     }
 }
@@ -4848,21 +4804,13 @@ sysprm_set_value (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool du
   ret = sysprm_set_value_internal (prm, value, set_flag, duplicate);
   if (ret == PRM_ERR_NO_ERROR)
     {
-      const PARAM_ID *ptr = (PARAM_ID *) sysprm_find_shared_system_parameter (prm);
-      if (ptr)
+      SYSPRM_PARAM *shared_prm = sysprm_find_shared_system_parameter (prm);
+      if (shared_prm != NULL)
 	{
-	  SYSPRM_VALUE tmp_value = value;
-	  int max = *(int *) ptr;
-	  for (int k = 1; k <= max; k++)
+	  ret = sysprm_set_value_internal (shared_prm, value, set_flag, true);
+	  if (ret != PRM_ERR_NO_ERROR)
 	    {
-	      if (prm->id != ptr[k])
-		{
-		  ret = sysprm_set_value_internal (GET_PRM (ptr[k]), tmp_value, set_flag, true);
-		  if (ret != PRM_ERR_NO_ERROR)
-		    {
-		      return ret;
-		    }
-		}
+	      return ret;
 	    }
 	}
     }
@@ -4871,35 +4819,28 @@ sysprm_set_value (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool du
 }
 
 
-static const int *
-sysprm_find_shared_system_parameter (SYSPRM_PARAM * prm)
+/*
+ * sysprm_find_shared_system_parameter () - the other name of the setting of prm, or NULL
+ */
+/* *INDENT-OFF* */
+static SYSPRM_PARAM *
+sysprm_find_shared_system_parameter (const SYSPRM_PARAM * prm)
 {
-  const PARAM_ID *ptr = NULL;
-  int i, k, max = 0;
-
-  for (i = 0; PARAM_VALUE_SHARE[i] != NULL; i++)
+  for (const auto &pair : prm_Same_value_pairs)
     {
-      max = PARAM_VALUE_SHARE[i][0];
-      ptr = (PARAM_ID *) PARAM_VALUE_SHARE[i];
-
-      if (prm->id < ptr[1])
+      if (pair.old_id == prm->id)
 	{
-	  break;
+	  return GET_PRM (pair.new_id);
 	}
-      else if (prm->id <= ptr[max])
+      if (pair.new_id == prm->id)
 	{
-	  for (k = 1; k <= max; k++)
-	    {
-	      if (prm->id == ptr[k])
-		{
-		  return PARAM_VALUE_SHARE[i];
-		}
-	    }
+	  return GET_PRM (pair.old_id);
 	}
     }
 
   return NULL;
 }
+/* *INDENT-ON* */
 
 /*
  * sysprm_set_system_parameter_value () - change a parameter value in prm_Def
@@ -5086,20 +5027,10 @@ prm_set_default (SYSPRM_PARAM * prm)
       return ER_FAILED;
     }
 
-  const PARAM_ID *ptr = (PARAM_ID *) sysprm_find_shared_system_parameter (prm);
-  if (ptr)
+  SYSPRM_PARAM *shared_prm = sysprm_find_shared_system_parameter (prm);
+  if (shared_prm != NULL && !prm_set_default_internal (shared_prm))
     {
-      int max = *(int *) ptr;
-      for (int k = 1; k <= max; k++)
-	{
-	  if (prm->id != ptr[k])
-	    {
-	      if (!prm_set_default_internal (GET_PRM (ptr[k])))
-		{
-		  return ER_FAILED;
-		}
-	    }
-	}
+      return ER_FAILED;
     }
 
   return NO_ERROR;
