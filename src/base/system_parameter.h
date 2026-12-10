@@ -259,7 +259,20 @@ extern "C"
 
 #define SERVER_SESSION_MASK  ((PRM_FOR_SESSION | PRM_FOR_SERVER) | PRM_CLIENT_SESSION)	// 0x00000904
 #define SERVER_SESSION_CHCK  ((PRM_FOR_SESSION | PRM_FOR_SERVER) & ~PRM_CLIENT_SESSION)	// 0x00000104
-#define PRM_SERVER_SESSION(id)  (((GET_PRM (id))->static_flag & SERVER_SESSION_MASK) == SERVER_SESSION_CHCK)
+
+#if defined (__cplusplus)
+/* the flags the session tests read, which never change at run time: as constant expressions, the test of a constant
+ * id is decided when compiling */
+  static constexpr unsigned int prm_Session_flags[] = {
+#define SYSPRM_DEF(id, name, flags, ...) ((flags) & SERVER_SESSION_MASK),
+#include "system_parameter.def"
+#undef SYSPRM_DEF
+  };
+#define PRM_SESSION_FLAGS(id) (prm_Session_flags[(id)])
+#else
+#define PRM_SESSION_FLAGS(id) ((GET_PRM (id))->static_flag & SERVER_SESSION_MASK)
+#endif
+#define PRM_SERVER_SESSION(id)  (PRM_SESSION_FLAGS (id) == SERVER_SESSION_CHCK)
 
 /*
  * for PRM_ID_PARALLELISM
@@ -307,7 +320,7 @@ extern "C"
    */
   extern CUB_THREAD_LOCAL SESSION_PARAM *sysprm_Sub_client_session_params;
 #define PRM_SUB_CLIENT_SESSION(id) \
-  (((GET_PRM (id))->static_flag & PRM_FOR_SESSION) && sysprm_Sub_client_session_params != NULL)
+  ((PRM_SESSION_FLAGS (id) & PRM_FOR_SESSION) && sysprm_Sub_client_session_params != NULL)
 
   extern int sysprm_set_sub_client_session_parameters (const SESSION_PARAM * session_params);
   extern void sysprm_free_sub_client_session_parameters (void);
@@ -409,6 +422,7 @@ extern "C"
   extern int *prm_get_integer_list_value (PARAM_ID prm_id);
   extern UINT64 prm_get_bigint_value (PARAM_ID prm_id);
 #else				/* window */
+  STATIC_INLINE const SYSPRM_VALUE *prm_get_value_inline (PARAM_ID prm_id) __attribute__ ((ALWAYS_INLINE));
   STATIC_INLINE int prm_get_integer_value (PARAM_ID prm_id) __attribute__ ((ALWAYS_INLINE));
   STATIC_INLINE bool prm_get_bool_value (PARAM_ID prm_id) __attribute__ ((ALWAYS_INLINE));
   STATIC_INLINE float prm_get_float_value (PARAM_ID prm_id) __attribute__ ((ALWAYS_INLINE));
@@ -417,162 +431,63 @@ extern "C"
   STATIC_INLINE UINT64 prm_get_bigint_value (PARAM_ID prm_id) __attribute__ ((ALWAYS_INLINE));
 
 /*
- * prm_get_integer_value () - get the value of a parameter of type integer
- *
- * return      : value
- * prm_id (in) : parameter id
- *
- * NOTE: keywords are stored as integers
+ * prm_get_value_inline () - the value prm_get_value () returns, without a call for a parameter that is not read from
+ *			     the session
  */
+  STATIC_INLINE const SYSPRM_VALUE *prm_get_value_inline (PARAM_ID prm_id)
+  {
+    assert (prm_id <= PRM_LAST_ID);
+
+#if defined (SERVER_MODE)
+    if (PRM_SERVER_SESSION (prm_id))
+      {
+	return prm_get_value (prm_id);
+      }
+#endif
+#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
+    if (PRM_SUB_CLIENT_SESSION (prm_id))
+      {
+	return prm_get_value (prm_id);
+      }
+#endif
+    return &GET_PRM (prm_id)->value.v;
+  }
+
+/* keywords are stored as integers */
   STATIC_INLINE int prm_get_integer_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
     assert (PRM_IS_INTEGER (GET_PRM (prm_id)) || PRM_IS_KEYWORD (GET_PRM (prm_id)));
-
-#if defined (SERVER_MODE)
-    if (PRM_SERVER_SESSION (prm_id))
-      {
-	return PRM_GET_INT_P (prm_get_value (prm_id));
-      }
-#endif
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-    if (PRM_SUB_CLIENT_SESSION (prm_id))
-      {
-	return PRM_GET_INT_P (prm_get_value (prm_id));
-      }
-#endif
-    return PRM_GET_INT (GET_PRM (prm_id)->value);
+    return prm_get_value_inline (prm_id)->i;
   }
 
-/*
- * prm_get_bool_value () - get the value of a parameter of type bool
- *
- * return      : value
- * prm_id (in) : parameter id
- */
   STATIC_INLINE bool prm_get_bool_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
     assert (PRM_IS_BOOLEAN (GET_PRM (prm_id)));
-
-#if defined (SERVER_MODE)
-    if (PRM_SERVER_SESSION (prm_id))
-      {
-	return PRM_GET_BOOL_P (prm_get_value (prm_id));
-      }
-#endif
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-    if (PRM_SUB_CLIENT_SESSION (prm_id))
-      {
-	return PRM_GET_BOOL_P (prm_get_value (prm_id));
-      }
-#endif
-    return PRM_GET_BOOL (GET_PRM (prm_id)->value);
+    return prm_get_value_inline (prm_id)->b;
   }
 
-/*
- * prm_get_float_value () - get the value of a parameter of type float
- *
- * return      : value
- * prm_id (in) : parameter id
- */
   STATIC_INLINE float prm_get_float_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
     assert (PRM_IS_FLOAT (GET_PRM (prm_id)));
-
-#if defined (SERVER_MODE)
-    if (PRM_SERVER_SESSION (prm_id))
-      {
-	return PRM_GET_FLOAT_P (prm_get_value (prm_id));
-      }
-#endif
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-    if (PRM_SUB_CLIENT_SESSION (prm_id))
-      {
-	return PRM_GET_FLOAT_P (prm_get_value (prm_id));
-      }
-#endif
-    return PRM_GET_FLOAT (GET_PRM (prm_id)->value);
+    return prm_get_value_inline (prm_id)->f;
   }
 
-/*
- * prm_get_string_value () - get the value of a parameter of type string
- *
- * return      : value
- * prm_id (in) : parameter id
- */
   STATIC_INLINE char *prm_get_string_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
     assert (PRM_IS_STRING (GET_PRM (prm_id)));
-
-#if defined (SERVER_MODE)
-    if (PRM_SERVER_SESSION (prm_id))
-      {
-	return PRM_GET_STRING_P (prm_get_value (prm_id));
-      }
-#endif
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-    if (PRM_SUB_CLIENT_SESSION (prm_id))
-      {
-	return PRM_GET_STRING_P (prm_get_value (prm_id));
-      }
-#endif
-    return PRM_GET_STRING (GET_PRM (prm_id)->value);
+    return prm_get_value_inline (prm_id)->str;
   }
 
-/*
- * prm_get_integer_list_value () - get the value of a parameter of type
- *				   integer list
- *
- * return      : value
- * prm_id (in) : parameter id
- */
   STATIC_INLINE int *prm_get_integer_list_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
     assert (PRM_IS_INTEGER_LIST (GET_PRM (prm_id)));
-
-#if defined (SERVER_MODE)
-    if (PRM_SERVER_SESSION (prm_id))
-      {
-	return PRM_GET_INTEGER_LIST_P (prm_get_value (prm_id));
-      }
-#endif
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-    if (PRM_SUB_CLIENT_SESSION (prm_id))
-      {
-	return PRM_GET_INTEGER_LIST_P (prm_get_value (prm_id));
-      }
-#endif
-    return PRM_GET_INTEGER_LIST (GET_PRM (prm_id)->value);
+    return prm_get_value_inline (prm_id)->integer_list;
   }
 
-/*
- * prm_get_bigint_value () - get the value of a parameter of type size
- *
- * return      : value
- * prm_id (in) : parameter id
- */
   STATIC_INLINE UINT64 prm_get_bigint_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
     assert (PRM_IS_BIGINT (GET_PRM (prm_id)));
-
-#if defined (SERVER_MODE)
-    if (PRM_SERVER_SESSION (prm_id))
-      {
-	return PRM_GET_BIGINT_P (prm_get_value (prm_id));
-      }
-#endif
-#if defined (CS_MODE) && defined (MULTI_CONN_TO_A_SERVER)
-    if (PRM_SUB_CLIENT_SESSION (prm_id))
-      {
-	return PRM_GET_BIGINT_P (prm_get_value (prm_id));
-      }
-#endif
-    return PRM_GET_BIGINT (GET_PRM (prm_id)->value);
+    return prm_get_value_inline (prm_id)->bi;
   }
 
 #endif /* window */

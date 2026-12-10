@@ -1087,6 +1087,14 @@ sysprm_load_and_init_internal (const char *db_name, const char *conf_file, bool 
   int r = NO_ERROR;
   char *s;
 
+#if !defined (NDEBUG)
+  /* the session tests read prm_Session_flags, so these flags must not change at run time */
+  for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
+    {
+      assert ((GET_PRM (i)->static_flag & SERVER_SESSION_MASK) == prm_Session_flags[i]);
+    }
+#endif
+
   if (reload)
     {
       for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
