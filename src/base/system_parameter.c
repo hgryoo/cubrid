@@ -397,7 +397,7 @@ SYSPRM_PARAM prm_Def[] = {
 #undef SYSPRM_DEF
 };
 
-/* the names as constant expressions, for the tables below that are initialized with a parameter name */
+/* the names as constant expressions: the order check below runs on them when compiling */
 static constexpr const char *prm_Names[] = {
 #define SYSPRM_DEF(id, name, ...) name,
 #include "system_parameter.def"
@@ -2349,6 +2349,9 @@ prm_check_environment (void)
     {
       prm_set_from_environment (GET_PRM (i));
     }
+
+  /* compat_mode sets other parameters: it wins over them when both are set */
+  prm_set_from_environment (GET_PRM (PRM_ID_COMPAT_MODE));
 
   /* the new name of a setting wins over its old name when both are set */
   for (const auto &pair : prm_Same_value_pairs)
