@@ -72,6 +72,7 @@ namespace cubpl
   struct EXPORT_IMPORT sys_param : public cubpacking::packable_object
   {
     int prm_id; // if value >= PRM_ID_BEGIN: PL's parameter, otherwise: DBMS's parameter
+    std::string prm_name; // the PL server finds a DBMS parameter by name; its prm_id changes when one is added
     int prm_type;
     std::string prm_value;
 

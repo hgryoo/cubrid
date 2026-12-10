@@ -58,7 +58,7 @@ public class ServerConfig {
     private final String socketInfo; // port number or socket file path
 
     // System settings
-    private HashMap<Integer, SysParam> systemParameters;
+    private HashMap<String, SysParam> systemParameters;
 
     private Charset serverCharset;
     private ZoneId serverTimeZone;
@@ -82,7 +82,7 @@ public class ServerConfig {
         this.socketInfo = socketInfo;
         this.socketType = StringUtils.isNumeric(socketInfo) ? "TCP" : "UDS";
 
-        this.systemParameters = new HashMap<Integer, SysParam>();
+        this.systemParameters = new HashMap<String, SysParam>();
         this.serverTimeZone = null;
         this.serverCharset = StandardCharsets.UTF_8;
     }
@@ -123,7 +123,7 @@ public class ServerConfig {
         return socketInfo;
     }
 
-    public HashMap<Integer, SysParam> getSystemParameters() {
+    public HashMap<String, SysParam> getSystemParameters() {
         return systemParameters;
     }
 

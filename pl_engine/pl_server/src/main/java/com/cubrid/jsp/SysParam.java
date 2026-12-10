@@ -9,23 +9,21 @@ import java.nio.charset.StandardCharsets;
 
 public class SysParam implements UnPackableObject, PackableObject {
 
-    // The ordinals of enum param_id in src/base/system_parameter.h. The server sends a
-    // parameter keyed by that ordinal, so these must be updated whenever a parameter is
-    // added or removed anywhere above the ones listed here. static_assert()s next to
-    // prm_Def[] in src/base/system_parameter.c break the build if they drift apart.
-    public static final int ORACLE_STYLE_EMPTY_STRING = 95;
-    public static final int COMPAT_NUMERIC_DIVISION_SCALE = 100;
-    public static final int INTL_NUMBER_LANG = 193;
-    public static final int INTL_DATE_LANG = 194;
-    public static final int INTL_COLLATION = 206;
-    public static final int TIMEZONE = 249;
-    public static final int ORACLE_COMPAT_NUMBER_BEHAVIOR = 334;
-    public static final int STORED_PROCEDURE_DUMP_ICODE = 353;
-    public static final int NUMERIC_EMPTY_STRING_AS_NULL = 403;
+    // The server's parameters are found by name: their ids change when a parameter is added.
+    public static final String ORACLE_STYLE_EMPTY_STRING = "oracle_style_empty_string";
+    public static final String COMPAT_NUMERIC_DIVISION_SCALE = "compat_numeric_division_scale";
+    public static final String INTL_NUMBER_LANG = "intl_number_lang";
+    public static final String INTL_DATE_LANG = "intl_date_lang";
+    public static final String INTL_COLLATION = "intl_collation";
+    public static final String TIMEZONE = "timezone";
+    public static final String ORACLE_COMPAT_NUMBER_BEHAVIOR = "oracle_compat_number_behavior";
+    public static final String STORED_PROCEDURE_DUMP_ICODE = "stored_procedure_dump_icode";
+    public static final String NUMERIC_EMPTY_STRING_AS_NULL = "numeric_empty_string_as_null";
 
     // PL session specific parameters
     public static final int PL_SESSION_PARAM_START = 100000;
-    public static final int DBMS_OUTPUT = PL_SESSION_PARAM_START;
+    public static final int DBMS_OUTPUT_ID = PL_SESSION_PARAM_START;
+    public static final String DBMS_OUTPUT = "dbms_output";
 
     // paramType
     public static final int PRM_TYPE_INTEGER = 0;
@@ -80,11 +78,13 @@ public class SysParam implements UnPackableObject, PackableObject {
     }
 
     private int paramId;
+    private String paramName;
     private int paramType;
     private String paramValue;
 
-    public SysParam(int id, int type, Object value) {
+    public SysParam(int id, String name, int type, Object value) {
         this.paramId = id;
+        this.paramName = name;
         this.paramType = type;
 
         switch (this.paramType) {
@@ -111,6 +111,10 @@ public class SysParam implements UnPackableObject, PackableObject {
         return paramId;
     }
 
+    public String getParamName() {
+        return paramName;
+    }
+
     public String getParamValue() {
         return paramValue;
     }
@@ -122,6 +126,8 @@ public class SysParam implements UnPackableObject, PackableObject {
     public String toString() {
         return "SystemParameter [paramId="
                 + paramId
+                + ", paramName="
+                + paramName
                 + ", paramType="
                 + paramType
                 + ", paramValue="
@@ -166,6 +172,7 @@ public class SysParam implements UnPackableObject, PackableObject {
     @Override
     public void unpack(CUBRIDUnpacker unpacker) {
         this.paramId = unpacker.unpackInt(); // paramId
+        this.paramName = new String(unpacker.unpackCStringByteArray()); // paramName
         this.paramType = unpacker.unpackInt(); // paramType
         this.paramValue = new String(unpacker.unpackCStringByteArray());
     }
@@ -173,6 +180,7 @@ public class SysParam implements UnPackableObject, PackableObject {
     @Override
     public void pack(CUBRIDPacker packer) {
         packer.packInt(this.paramId);
+        packer.packString(this.paramName);
         packer.packInt(this.paramType);
         packer.packString(this.paramValue);
     }

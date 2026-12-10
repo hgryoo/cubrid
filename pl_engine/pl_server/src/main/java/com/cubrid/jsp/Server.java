@@ -253,7 +253,7 @@ public class Server {
     public static void bootstrap(BootstrapRequest request) {
         SysParam[] systemParameters = request.getSystemParameters();
         for (SysParam sysParam : systemParameters) {
-            config.getSystemParameters().put(sysParam.getParamId(), sysParam);
+            config.getSystemParameters().put(sysParam.getParamName(), sysParam);
         }
 
         config.initializeCharset();

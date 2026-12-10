@@ -83,7 +83,7 @@ public class Context {
     private MessageBuffer messageBuffer;
 
     // context system parameters; a session can be executing on several threads at once
-    private Map<Integer, SysParam> systemParameters = null;
+    private Map<String, SysParam> systemParameters = null;
 
     public Context(long id) {
         sessionId = id;
@@ -118,9 +118,9 @@ public class Context {
         return clientInfo;
     }
 
-    public synchronized Map<Integer, SysParam> getSystemParameters() {
+    public synchronized Map<String, SysParam> getSystemParameters() {
         if (systemParameters == null) {
-            systemParameters = new ConcurrentHashMap<Integer, SysParam>();
+            systemParameters = new ConcurrentHashMap<String, SysParam>();
         }
         return systemParameters;
     }
@@ -241,18 +241,18 @@ public class Context {
         return charset;
     }
 
-    public static SysParam getSystemParam(int id) {
+    public static SysParam getSystemParam(String name) {
         Context ctx = ContextManager.getContextofCurrentThread();
-        SysParam param = ctx.getSystemParameters().get(id);
+        SysParam param = ctx.getSystemParameters().get(name);
         if (param == null) {
             // get server's parameter
-            param = Server.getConfig().getSystemParameters().get(id);
+            param = Server.getConfig().getSystemParameters().get(name);
         }
         return param;
     }
 
-    public static String getSystemParameterString(int id) {
-        SysParam param = getSystemParam(id);
+    public static String getSystemParameterString(String name) {
+        SysParam param = getSystemParam(name);
         if (param != null) {
             return param.getParamValueString();
         }
@@ -260,8 +260,8 @@ public class Context {
         return null;
     }
 
-    public static Boolean getSystemParameterBool(int id) {
-        SysParam param = getSystemParam(id);
+    public static Boolean getSystemParameterBool(String name) {
+        SysParam param = getSystemParam(name);
         if (param != null) {
             return param.getParamValueBoolean();
         }
