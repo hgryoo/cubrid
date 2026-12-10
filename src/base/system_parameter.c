@@ -444,12 +444,20 @@ sysprm_names_are_in_order ()
 
 static_assert (sysprm_names_are_in_order (), "system_parameter.def: put the entry where its name sorts, case ignored");
 
+/* exactly, as the PL server looks names up */
 static constexpr bool
 sysprm_has_name (const char *name)
 {
   for (const char *prm_name : prm_Names)
     {
-      if (sysprm_compare_names (prm_name, name) == 0)
+      const char *a = prm_name, *b = name;
+
+      while (*a != '\0' && *a == *b)
+	{
+	  a++;
+	  b++;
+	}
+      if (*a == *b)
 	{
 	  return true;
 	}
