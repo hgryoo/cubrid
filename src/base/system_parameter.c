@@ -397,7 +397,7 @@ SYSPRM_PARAM prm_Def[] = {
 #undef SYSPRM_DEF
 };
 
-/* the names as constant expressions: the order check below runs on them when compiling */
+/* sorted: the order check below runs on it when compiling, and sysprm_find_id () binary-searches it */
 static constexpr const char *prm_Names[] = {
 #define SYSPRM_DEF(id, name, ...) name,
 #include "system_parameter.def"
@@ -437,10 +437,15 @@ sysprm_names_are_in_order ()
 
 static_assert (sysprm_names_are_in_order (), "system_parameter.def: put the entry where its name sorts, case ignored");
 
-/* the id of the parameter named name (case ignored), or PRM_ID_COUNT */
+/* the id of the parameter named name (case ignored), or PRM_ID_COUNT for an unknown or NULL name */
 static PARAM_ID
 sysprm_find_id (const char *name)
 {
+  if (name == NULL)
+    {
+      return PRM_ID_COUNT;
+    }
+
   const auto less = [] (const char *a, const char *b) { return sysprm_compare_names (a, b) < 0; };
   const auto it = std::lower_bound (std::begin (prm_Names), std::end (prm_Names), name, less);
 
@@ -451,7 +456,6 @@ sysprm_find_id (const char *name)
   return (PARAM_ID) (it - std::begin (prm_Names));
 }
 /* *INDENT-ON* */
-#define PRM_NAME(id) (prm_Names[(id)])
 
 SYSPRM_INDIRECT_POS prm_Def_session_idx[DIM (prm_Def)];
 
@@ -803,10 +807,13 @@ static void sysprm_clear_sysprm_value (SYSPRM_VALUE * value, SYSPRM_DATATYPE dat
 static char *sysprm_pack_sysprm_value (char *ptr, SYSPRM_VALUE value, SYSPRM_DATATYPE datatype);
 static int sysprm_packed_sysprm_value_length (SYSPRM_VALUE value, SYSPRM_DATATYPE datatype, int offset);
 static char *sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE datatype);
+static char *sysprm_pack_named_value (char *ptr, PARAM_ID prm_id, SYSPRM_VALUE value);
+static int sysprm_packed_named_value_length (PARAM_ID prm_id, SYSPRM_VALUE value, int offset);
+static PARAM_ID sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value);
 
 static bool prm_set_default_internal (SYSPRM_PARAM * prm);
 static int sysprm_set_value_internal (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool duplicate);
-static SYSPRM_PARAM *sysprm_find_shared_system_parameter (const SYSPRM_PARAM * prm);
+static SYSPRM_PARAM *sysprm_find_same_value_partner (const SYSPRM_PARAM * prm);
 static void sysprm_release_replaced_value (void *value);
 static void sysprm_free_replaced_values (void);
 
@@ -1578,11 +1585,11 @@ prm_ini_take_ha_node_lists (INI_TABLE * ini, const char *section, bool ignore_ca
 	  continue;
 	}
 
-      if (intl_mbs_casecmp (key, PRM_NAME (PRM_ID_HA_NODE_LIST)) == 0)
+      if (intl_mbs_casecmp (key, prm_get_name (PRM_ID_HA_NODE_LIST)) == 0)
 	{
 	  snprintf (node_list, node_size, "%s", ini->val[i]);
 	}
-      else if (intl_mbs_casecmp (key, PRM_NAME (PRM_ID_HA_REPLICA_LIST)) == 0)
+      else if (intl_mbs_casecmp (key, prm_get_name (PRM_ID_HA_REPLICA_LIST)) == 0)
 	{
 	  snprintf (replica_list, replica_size, "%s", ini->val[i]);
 	}
@@ -2329,7 +2336,7 @@ prm_check_parameters (void)
       if (node_list == NULL || node_list[0] == 0 || db_list == NULL || db_list[0] == 0)
 	{
 	  fprintf (stderr, msgcat_message (MSGCAT_CATALOG_CUBRID, MSGCAT_SET_PARAMETERS, PRM_ERR_NO_VALUE),
-		   PRM_NAME (PRM_ID_HA_NODE_LIST));
+		   prm_get_name (PRM_ID_HA_NODE_LIST));
 	  return ER_FAILED;
 	}
     }
@@ -2629,20 +2636,20 @@ sysprm_make_default_values (const char *data, char *default_val_buf, const int b
 
       if (PRM_ID_INTL_COLLATION == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME (PRM_ID_INTL_COLLATION),
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_INTL_COLLATION),
 			lang_get_collation_name (LANG_GET_BINARY_COLLATION (LANG_SYS_CODESET)));
 	}
       else if (PRM_ID_INTL_DATE_LANG == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME (PRM_ID_INTL_DATE_LANG), lang_get_Lang_name ());
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_INTL_DATE_LANG), lang_get_Lang_name ());
 	}
       else if (PRM_ID_INTL_NUMBER_LANG == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME (PRM_ID_INTL_NUMBER_LANG), lang_get_Lang_name ());
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_INTL_NUMBER_LANG), lang_get_Lang_name ());
 	}
       else if (PRM_ID_TIMEZONE == prm->id)
 	{
-	  n = snprintf (out_p, remaining_size, "%s=%s", PRM_NAME (PRM_ID_TIMEZONE), tz_get_system_timezone ());
+	  n = snprintf (out_p, remaining_size, "%s=%s", prm_get_name (PRM_ID_TIMEZONE), tz_get_system_timezone ());
 	}
       else
 	{
@@ -4784,7 +4791,7 @@ sysprm_set_value (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool du
   ret = sysprm_set_value_internal (prm, value, set_flag, duplicate);
   if (ret == PRM_ERR_NO_ERROR)
     {
-      SYSPRM_PARAM *shared_prm = sysprm_find_shared_system_parameter (prm);
+      SYSPRM_PARAM *shared_prm = sysprm_find_same_value_partner (prm);
       if (shared_prm != NULL)
 	{
 	  ret = sysprm_set_value_internal (shared_prm, value, set_flag, true);
@@ -4800,11 +4807,11 @@ sysprm_set_value (SYSPRM_PARAM * prm, SYSPRM_VALUE value, bool set_flag, bool du
 
 
 /*
- * sysprm_find_shared_system_parameter () - the other name of the setting of prm, or NULL
+ * sysprm_find_same_value_partner () - the other parameter of the prm_Same_value_pairs entry of prm, or NULL
  */
 /* *INDENT-OFF* */
 static SYSPRM_PARAM *
-sysprm_find_shared_system_parameter (const SYSPRM_PARAM * prm)
+sysprm_find_same_value_partner (const SYSPRM_PARAM * prm)
 {
   for (const auto &pair : prm_Same_value_pairs)
     {
@@ -5007,7 +5014,7 @@ prm_set_default (SYSPRM_PARAM * prm)
       return ER_FAILED;
     }
 
-  SYSPRM_PARAM *shared_prm = sysprm_find_shared_system_parameter (prm);
+  SYSPRM_PARAM *shared_prm = sysprm_find_same_value_partner (prm);
   if (shared_prm != NULL && !prm_set_default_internal (shared_prm))
     {
       return ER_FAILED;
@@ -5024,9 +5031,9 @@ prm_set_default (SYSPRM_PARAM * prm)
 static SYSPRM_PARAM *
 prm_find (const char *pname, const char *section)
 {
-  int i;
-  char *key;
+  const char *key;
   char buf[4096];
+  PARAM_ID id;
 
   if (pname == NULL)
     {
@@ -5040,19 +5047,11 @@ prm_find (const char *pname, const char *section)
     }
   else
     {
-      key = (char *) pname;
+      key = pname;
     }
 
-  for (i = 0; i < MAX_SYSTEM_PARAMS; i++)
-    {
-      if (intl_mbs_casecmp (GET_PRM (i)->name, key) == 0)	// TODO: strcasecmp
-	{
-	  assert ((PARAM_ID) i == GET_PRM (i)->id);
-	  return GET_PRM (i);
-	}
-    }
-
-  return NULL;
+  id = sysprm_find_id (key);
+  return (id == PRM_ID_COUNT) ? NULL : GET_PRM (id);
 }
 
 /*
@@ -6777,6 +6776,76 @@ sysprm_unpack_sysprm_value (char *ptr, SYSPRM_VALUE * value, SYSPRM_DATATYPE dat
 }
 
 /*
+ * sysprm_pack_named_value () - packs a value with the name and the datatype of its parameter, as both the session
+ *				parameters and the assignments carry it
+ *
+ * return      : pointer after the packed value.
+ * ptr (in)    : pointer to position where the value should be packed.
+ * prm_id (in) : parameter of the value.
+ * value (in)  : value.
+ */
+static char *
+sysprm_pack_named_value (char *ptr, PARAM_ID prm_id, SYSPRM_VALUE value)
+{
+  ptr = or_pack_string (ptr, prm_get_name (prm_id));
+  ptr = or_pack_int (ptr, GET_PRM (prm_id)->datatype);
+  return sysprm_pack_sysprm_value (ptr, value, GET_PRM (prm_id)->datatype);
+}
+
+/*
+ * sysprm_packed_named_value_length () - size of a value packed by sysprm_pack_named_value ().
+ *
+ * return      : size of the packed value.
+ * prm_id (in) : parameter of the value.
+ * value (in)  : value.
+ * offset (in) : offset to pointer where the value will be packed (required for PRM_BIGINT data type)
+ */
+static int
+sysprm_packed_named_value_length (PARAM_ID prm_id, SYSPRM_VALUE value, int offset)
+{
+  int size = 0;
+
+  size += or_packed_string_length (prm_get_name (prm_id), NULL);	/* name */
+  size += OR_INT_SIZE;		/* datatype */
+  size += sysprm_packed_sysprm_value_length (value, GET_PRM (prm_id)->datatype, offset + size);
+
+  return size;
+}
+
+/*
+ * sysprm_unpack_named_value () - unpacks a value packed by sysprm_pack_named_value ().
+ *
+ * return	: parameter of the value, or PRM_ID_COUNT when the value is skipped or cannot be unpacked.
+ * ptr (in/out) : position of the packed value; the position after it, or NULL when it cannot be unpacked.
+ * value (out)	: value, which holds no memory when PRM_ID_COUNT is returned.
+ */
+static PARAM_ID
+sysprm_unpack_named_value (char **ptr, SYSPRM_VALUE * value)
+{
+  char *name = NULL;
+  int datatype;
+  PARAM_ID prm_id;
+
+  *ptr = or_unpack_string_nocopy (*ptr, &name);
+  *ptr = or_unpack_int (*ptr, &datatype);
+  *ptr = sysprm_unpack_sysprm_value (*ptr, value, (SYSPRM_DATATYPE) datatype);
+  if (*ptr == NULL)
+    {
+      return PRM_ID_COUNT;
+    }
+
+  prm_id = sysprm_find_id (name);
+  if (prm_id == PRM_ID_COUNT || GET_PRM (prm_id)->datatype != datatype)
+    {
+      /* a name or datatype this side does not have */
+      sysprm_clear_sysprm_value (value, (SYSPRM_DATATYPE) datatype);
+      return PRM_ID_COUNT;
+    }
+
+  return prm_id;
+}
+
+/*
  * sysprm_pack_session_parameters () - packs the array of session parameters
  *
  * return		   : new position pointer after packing
@@ -6801,10 +6870,8 @@ sysprm_pack_session_parameters (char *ptr, SESSION_PARAM * session_parameters)
     {
       prm = &session_parameters[i];
 
-      ptr = or_pack_string (ptr, PRM_NAME (prm->prm_id));
       ptr = or_pack_int (ptr, prm->flag);
-      ptr = or_pack_int (ptr, prm->datatype);
-      ptr = sysprm_pack_sysprm_value (ptr, prm->value, (SYSPRM_DATATYPE) prm->datatype);
+      ptr = sysprm_pack_named_value (ptr, prm->prm_id, prm->value);
     }
 
   return ptr;
@@ -6829,11 +6896,8 @@ sysprm_packed_session_parameters_length (SESSION_PARAM * session_parameters, int
   for (i = 0; i < NUM_SESSION_PRM; i++)
     {
       prm = &session_parameters[i];
-      size += or_packed_string_length (PRM_NAME (prm->prm_id), NULL);	/* name */
       size += OR_INT_SIZE;	/* flag */
-      size += OR_INT_SIZE;	/* datatype */
-      size +=			/* value */
-	sysprm_packed_sysprm_value_length (session_parameters[i].value, (SYSPRM_DATATYPE) prm->datatype, size + offset);
+      size += sysprm_packed_named_value_length (prm->prm_id, prm->value, size + offset);
     }
 
   return size;
@@ -6880,26 +6944,24 @@ sysprm_unpack_session_parameters (char *ptr, const SESSION_PARAM * fill_from, SE
   ptr = or_unpack_int (ptr, &count);
   for (prm_index = 0; prm_index < count; prm_index++)
     {
-      char *name = NULL;
-      int flag, datatype;
+      int flag;
       SYSPRM_VALUE value;
       PARAM_ID prm_id;
 
-      ptr = or_unpack_string_nocopy (ptr, &name);
       ptr = or_unpack_int (ptr, &flag);
-      ptr = or_unpack_int (ptr, &datatype);
-      ptr = sysprm_unpack_sysprm_value (ptr, &value, (SYSPRM_DATATYPE) datatype);
+      prm_id = sysprm_unpack_named_value (&ptr, &value);
       if (ptr == NULL)
 	{
-	  /* error unpacking value */
 	  goto error;
 	}
-
-      prm_id = (name != NULL) ? sysprm_find_id (name) : PRM_ID_COUNT;
-      if (prm_id == PRM_ID_COUNT || prm_Def_session_idx[prm_id] < 0 || GET_PRM (prm_id)->datatype != datatype)
+      if (prm_id == PRM_ID_COUNT)
+	{
+	  continue;
+	}
+      if (prm_Def_session_idx[prm_id] < 0)
 	{
 	  /* not a session parameter here */
-	  sysprm_clear_sysprm_value (&value, (SYSPRM_DATATYPE) datatype);
+	  sysprm_clear_sysprm_value (&value, GET_PRM (prm_id)->datatype);
 	  continue;
 	}
 
@@ -6939,9 +7001,7 @@ sysprm_pack_assign_values (char *ptr, const SYSPRM_ASSIGN_VALUE * assign_values)
 
   for (count = 0; assign_values != NULL; assign_values = assign_values->next, count++)
     {
-      ptr = or_pack_string (ptr, PRM_NAME (assign_values->prm_id));
-      ptr = or_pack_int (ptr, GET_PRM (assign_values->prm_id)->datatype);
-      ptr = sysprm_pack_sysprm_value (ptr, assign_values->value, GET_PRM (assign_values->prm_id)->datatype);
+      ptr = sysprm_pack_named_value (ptr, assign_values->prm_id, assign_values->value);
     }
 
   OR_PUT_INT (old_ptr, count);
@@ -6965,11 +7025,7 @@ sysprm_packed_assign_values_length (const SYSPRM_ASSIGN_VALUE * assign_values, i
 
   for (; assign_values != NULL; assign_values = assign_values->next)
     {
-      size += or_packed_string_length (PRM_NAME (assign_values->prm_id), NULL);	/* name */
-      size += OR_INT_SIZE;	/* datatype */
-      size +=
-	sysprm_packed_sysprm_value_length (assign_values->value, GET_PRM (assign_values->prm_id)->datatype,
-					   size + offset);
+      size += sysprm_packed_named_value_length (assign_values->prm_id, assign_values->value, size + offset);
     }
 
   return size;
@@ -6989,8 +7045,7 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
 {
   SYSPRM_ASSIGN_VALUE *assign_values = NULL, *last_assign_val = NULL;
   SYSPRM_ASSIGN_VALUE *assign_val = NULL;
-  char *name = NULL;
-  int i = 0, count = 0, datatype;
+  int i = 0, count = 0;
 
   assert (assign_values_ptr != NULL);
   *assign_values_ptr = NULL;
@@ -7017,20 +7072,14 @@ sysprm_unpack_assign_values (char *ptr, SYSPRM_ASSIGN_VALUE ** assign_values_ptr
 	  goto error;
 	}
 
-      ptr = or_unpack_string_nocopy (ptr, &name);
-      ptr = or_unpack_int (ptr, &datatype);
-      ptr = sysprm_unpack_sysprm_value (ptr, &assign_val->value, (SYSPRM_DATATYPE) datatype);
+      assign_val->prm_id = sysprm_unpack_named_value (&ptr, &assign_val->value);
       if (ptr == NULL)
 	{
 	  free_and_init (assign_val);
 	  goto error;
 	}
-
-      assign_val->prm_id = (name != NULL) ? sysprm_find_id (name) : PRM_ID_COUNT;
-      if (assign_val->prm_id == PRM_ID_COUNT || GET_PRM (assign_val->prm_id)->datatype != datatype)
+      if (assign_val->prm_id == PRM_ID_COUNT)
 	{
-	  /* not a parameter of this side */
-	  sysprm_clear_sysprm_value (&assign_val->value, (SYSPRM_DATATYPE) datatype);
 	  free_and_init (assign_val);
 	  continue;
 	}

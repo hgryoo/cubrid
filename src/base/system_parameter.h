@@ -458,44 +458,50 @@ extern "C"
 /* keywords are stored as integers */
   STATIC_INLINE int prm_get_integer_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
+    const SYSPRM_VALUE *value = prm_get_value_inline (prm_id);
+
     assert (PRM_IS_INTEGER (GET_PRM (prm_id)) || PRM_IS_KEYWORD (GET_PRM (prm_id)));
-    return prm_get_value_inline (prm_id)->i;
+    return value->i;
   }
 
   STATIC_INLINE bool prm_get_bool_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
+    const SYSPRM_VALUE *value = prm_get_value_inline (prm_id);
+
     assert (PRM_IS_BOOLEAN (GET_PRM (prm_id)));
-    return prm_get_value_inline (prm_id)->b;
+    return value->b;
   }
 
   STATIC_INLINE float prm_get_float_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
+    const SYSPRM_VALUE *value = prm_get_value_inline (prm_id);
+
     assert (PRM_IS_FLOAT (GET_PRM (prm_id)));
-    return prm_get_value_inline (prm_id)->f;
+    return value->f;
   }
 
   STATIC_INLINE char *prm_get_string_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
+    const SYSPRM_VALUE *value = prm_get_value_inline (prm_id);
+
     assert (PRM_IS_STRING (GET_PRM (prm_id)));
-    return prm_get_value_inline (prm_id)->str;
+    return value->str;
   }
 
   STATIC_INLINE int *prm_get_integer_list_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
+    const SYSPRM_VALUE *value = prm_get_value_inline (prm_id);
+
     assert (PRM_IS_INTEGER_LIST (GET_PRM (prm_id)));
-    return prm_get_value_inline (prm_id)->integer_list;
+    return value->integer_list;
   }
 
   STATIC_INLINE UINT64 prm_get_bigint_value (PARAM_ID prm_id)
   {
-    assert (prm_id <= PRM_LAST_ID);
+    const SYSPRM_VALUE *value = prm_get_value_inline (prm_id);
+
     assert (PRM_IS_BIGINT (GET_PRM (prm_id)));
-    return prm_get_value_inline (prm_id)->bi;
+    return value->bi;
   }
 
 #endif /* window */
