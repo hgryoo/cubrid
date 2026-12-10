@@ -437,6 +437,30 @@ sysprm_names_are_in_order ()
 
 static_assert (sysprm_names_are_in_order (), "system_parameter.def: put the entry where its name sorts, case ignored");
 
+static constexpr bool
+sysprm_has_name (const char *name)
+{
+  for (const char *prm_name : prm_Names)
+    {
+      if (sysprm_compare_names (prm_name, name) == 0)
+	{
+	  return true;
+	}
+    }
+  return false;
+}
+
+/* names the PL server looks up (pl_engine/pl_server/src/main/java/com/cubrid/jsp/SysParam.java), kept in step here */
+static_assert (sysprm_has_name ("oracle_style_empty_string"), "update SysParam.java");
+static_assert (sysprm_has_name ("compat_numeric_division_scale"), "update SysParam.java");
+static_assert (sysprm_has_name ("intl_number_lang"), "update SysParam.java");
+static_assert (sysprm_has_name ("intl_date_lang"), "update SysParam.java");
+static_assert (sysprm_has_name ("intl_collation"), "update SysParam.java");
+static_assert (sysprm_has_name ("timezone"), "update SysParam.java");
+static_assert (sysprm_has_name ("oracle_compat_number_behavior"), "update SysParam.java");
+static_assert (sysprm_has_name ("stored_procedure_dump_icode"), "update SysParam.java");
+static_assert (sysprm_has_name ("numeric_empty_string_as_null"), "update SysParam.java");
+
 /* the id of the parameter named name (case ignored), or PRM_ID_COUNT for an unknown or NULL name */
 static PARAM_ID
 sysprm_find_id (const char *name)
